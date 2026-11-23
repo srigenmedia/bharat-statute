@@ -35,7 +35,7 @@ describe("BharatStatute 9-Fault MCP PR Gate", () => {
     auditLog = [];
   });
 
-  it("verifies tools/list annotations and empty resources/prompts lists", () => {
+  it("verifies tools/list annotations, 2 ui:// resources, and empty prompts list", () => {
     const ports = createPortHarness(auditLog);
     const toolsResp = handleJsonRpcRequest({ jsonrpc: "2.0", id: 1, method: "tools/list" }, VALID_AUTH, ports);
     const resResp = handleJsonRpcRequest({ jsonrpc: "2.0", id: 2, method: "resources/list" }, VALID_AUTH, ports);
@@ -58,7 +58,15 @@ describe("BharatStatute 9-Fault MCP PR Gate", () => {
       expect(tool.annotations.openWorldHint).toBe(false);
       expect(tool.inputSchema.additionalProperties).toBe(false);
     }
-    expect(resResp.result).toEqual({ resources: [] });
+    const resObj = resResp.result as {
+      readonly resources: readonly { readonly uri: string; readonly mimeType: string }[];
+    };
+    expect(resObj.resources).toHaveLength(2);
+    expect(resObj.resources.map((r) => r.uri)).toEqual([
+      "ui://bharat-statute/breach-countdown-card",
+      "ui://bharat-statute/consent-edf-validator-card",
+    ]);
+    expect(resObj.resources.every((r) => r.mimeType === "text/html;profile=mcp-app")).toBe(true);
     expect(promptResp.result).toEqual({ prompts: [] });
   });
 

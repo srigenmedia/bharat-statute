@@ -6,7 +6,7 @@
   "private": true,
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "lint": "oxlint src tests",
+    "lint": "oxlint src edge tests",
     "test": "vitest run",
     "pr-gate": "npm run typecheck && npm run lint && npm test"
   },

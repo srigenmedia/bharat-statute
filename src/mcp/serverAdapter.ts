@@ -1,3 +1,4 @@
+import { listUiResources, readUiResource } from "../../edge/src/mcp/uiResources.js";
 import { computeBreachDeadlines } from "../domain/breachDeadlines.js";
 import { validateConsentNotice } from "../domain/consentNotice.js";
 import { evaluateDpdpObligations } from "../domain/dpdpObligations.js";
@@ -64,6 +65,7 @@ export type JsonRpcRequest = {
   readonly method: string;
   readonly params?: {
     readonly name?: string;
+    readonly uri?: string;
     readonly arguments?: CanonicalValue;
     readonly requested_tenant_id?: string;
   };
@@ -129,7 +131,17 @@ export function handleJsonRpcRequest(
     };
   }
   if (req.method === "tools/list") return { jsonrpc: "2.0", id: req.id, result: { tools: TOOL_CATALOG } };
-  if (req.method === "resources/list") return { jsonrpc: "2.0", id: req.id, result: { resources: [] } };
+  if (req.method === "resources/list") {
+    return { jsonrpc: "2.0", id: req.id, result: { resources: listUiResources() } };
+  }
+  if (req.method === "resources/read") {
+    const uri = typeof req.params?.uri === "string" ? req.params.uri : "";
+    const content = readUiResource(uri);
+    if (!content) {
+      return errorResponse(req.id, -32602, "RESOURCE_NOT_FOUND", { uri });
+    }
+    return { jsonrpc: "2.0", id: req.id, result: { contents: [content] } };
+  }
   if (req.method === "prompts/list") return { jsonrpc: "2.0", id: req.id, result: { prompts: [] } };
   if (req.method !== "tools/call") return errorResponse(req.id, -32601, `Method not found: ${req.method}`);
 

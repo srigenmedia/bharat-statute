@@ -6,7 +6,7 @@
   "schema_failure_rate": 0,
   "unauthorized_call_rate": 0,
   "cross_tenant_violations": 0,
-  "p95_latency_ms": 38.959,
+  "p95_latency_ms": 45.233,
   "max_retries_observed": 2,
   "rag_metrics": "not_applicable",
   "pass": true

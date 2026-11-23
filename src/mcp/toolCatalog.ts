@@ -1,3 +1,7 @@
+import {
+  UI_BREACH_RESOURCE_URI,
+  UI_CONSENT_EDF_RESOURCE_URI,
+} from "../../edge/src/mcp/uiResources.js";
 import { type ToolName } from "./guardTypes.js";
 
 export type JsonSchemaProperty = {
@@ -30,6 +34,7 @@ export type ToolDefinition = {
   readonly description: string;
   readonly annotations: ToolAnnotations;
   readonly inputSchema: ToolInputSchema;
+  readonly _meta?: { readonly ui: { readonly resourceUri: string } };
 };
 
 const ro = (title: string): ToolAnnotations => ({
@@ -74,6 +79,7 @@ export const TOOL_CATALOG: readonly ToolDefinition[] = [
     description:
       "Compute exact UTC and IST (+05:30) statutory breach notification deadlines across CERT-In 6-hour Directions and DPDP Rule 7(1)/(2) 72-hour reporting.",
     annotations: ro("Compute CERT-In & DPDP Breach Deadlines"),
+    _meta: { ui: { resourceUri: UI_BREACH_RESOURCE_URI } },
     inputSchema: {
       type: "object",
       additionalProperties: false,
@@ -97,6 +103,7 @@ export const TOOL_CATALOG: readonly ToolDefinition[] = [
     description:
       "Validate DPDP Section 5 / Rule 3 standalone notice clarity, Eighth Schedule 22-language coverage, and Rule 10 verifiable parental consent.",
     annotations: ro("Validate DPDP Consent Notice"),
+    _meta: { ui: { resourceUri: UI_CONSENT_EDF_RESOURCE_URI } },
     inputSchema: {
       type: "object",
       additionalProperties: false,
@@ -130,6 +137,7 @@ export const TOOL_CATALOG: readonly ToolDefinition[] = [
     description:
       "Validate Indian GST 18% vs. 0% IGST LUT (Form RFD-11) and FEMA 23(R)/2026-RB EDF/purpose-code (P0807/P0802) obligations for domestic and export invoices.",
     annotations: ro("Validate Export EDF & GST LUT"),
+    _meta: { ui: { resourceUri: UI_CONSENT_EDF_RESOURCE_URI } },
     inputSchema: {
       type: "object",
       additionalProperties: false,

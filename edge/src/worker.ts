@@ -1,0 +1,156 @@
+import { RULEPACK_VERSION } from "../../src/domain/types.js";
+import { type AuthContext, type JsonRpcRequest, handleJsonRpcRequest } from "../../src/mcp/serverAdapter.js";
+import { TOOL_CATALOG } from "../../src/mcp/toolCatalog.js";
+import {
+  authenticateBearerRequest,
+  buildPaymentRequired402Response,
+  buildProtectedResourceMetadata,
+  createHs256JwtVerifier,
+  type TokenVerifier,
+} from "./auth/oauthGuard.js";
+import { handleCheckoutRoute, handleGetEntitlementRoute } from "./billing/checkoutRoutes.js";
+import { createLedgerStore, type D1DatabaseLike, hashTenantRef } from "./billing/ledgerStore.js";
+import { handlePayPalWebhook, type PayPalFetchLike } from "./billing/paypalWebhook.js";
+import { handleRazorpayWebhook } from "./billing/razorpayWebhook.js";
+import { renderLandingPageHtml } from "./pages/landingPage.js";
+import { renderPolicyPage } from "./pages/policyPages.js";
+
+export type WorkerEnv = {
+  readonly STATUTE_DB: D1DatabaseLike;
+  readonly X402_CRYPTO_ENABLED?: string;
+  readonly CANONICAL_RESOURCE_URI?: string;
+  readonly OVERAGE_402_PORTAL_URL?: string;
+  readonly OAUTH_JWT_SECRET?: string;
+  readonly RAZORPAY_WEBHOOK_SECRET?: string;
+  readonly PAYPAL_WEBHOOK_ID?: string;
+  readonly PAYPAL_CLIENT_ID?: string;
+  readonly PAYPAL_CLIENT_SECRET?: string;
+};
+
+export type WorkerDeps = {
+  readonly fetchFn?: PayPalFetchLike;
+  readonly nowIsoUtc?: () => string;
+  readonly tokenVerifier?: TokenVerifier;
+};
+
+const DISCOVERY_METHODS = new Set(["initialize", "tools/list", "resources/list", "resources/read", "prompts/list"]);
+const PUBLIC_AUTH_CONTEXT: AuthContext = { subject_id: "public-discovery", tenant_id: "public", scopes: [] };
+
+function withSecurityHeaders(response: Response): Response {
+  const headers = new Headers(response.headers);
+  headers.set("x-content-type-options", "nosniff");
+  headers.set("referrer-policy", "no-referrer");
+  headers.set("x-frame-options", "DENY");
+  return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
+}
+
+function jsonResponse(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json; charset=utf-8" } });
+}
+
+export function createWorkerHandler(deps: WorkerDeps = {}) {
+  return {
+    async fetch(request: Request, env: WorkerEnv): Promise<Response> {
+      return withSecurityHeaders(await routeRequest(request, env, deps));
+    },
+  };
+}
+
+async function routeRequest(request: Request, env: WorkerEnv, deps: WorkerDeps): Promise<Response> {
+  const path = new URL(request.url).pathname;
+  const method = request.method.toUpperCase();
+  const nowIso = deps.nowIsoUtc ? deps.nowIsoUtc() : new Date().toISOString();
+  const nowEpochSec = Math.floor(Date.parse(nowIso) / 1000);
+  const canonicalResourceUri = env.CANONICAL_RESOURCE_URI ?? "https://statute.srigenmedia.com/mcp";
+  const overagePortalUrl = env.OVERAGE_402_PORTAL_URL ?? "https://vashishta.srigenmedia.com/402";
+  const verifier = deps.tokenVerifier ?? createHs256JwtVerifier(env.OAUTH_JWT_SECRET);
+  const ledgerStore = createLedgerStore(env.STATUTE_DB);
+
+  if (method === "GET" && path === "/health") {
+    return jsonResponse({ ok: true, service: "bharat-statute-edge", rulepack_version: RULEPACK_VERSION, x402_crypto_enabled: env.X402_CRYPTO_ENABLED === "true" });
+  }
+  if (method === "GET" && path === "/.well-known/oauth-protected-resource") {
+    return jsonResponse(buildProtectedResourceMetadata(canonicalResourceUri));
+  }
+  if (method === "GET" && path === "/.well-known/glama.json") {
+    return jsonResponse({
+      name: "com.srigenmedia/bharat-statute",
+      canonical_url: new URL(canonicalResourceUri).origin,
+      mcp_endpoint: canonicalResourceUri,
+      rulepack_version: RULEPACK_VERSION,
+      read_only: true,
+      zero_pii: true,
+      tools: TOOL_CATALOG.map((t) => t.name),
+    });
+  }
+  if (method === "GET" && path === "/") {
+    return new Response(renderLandingPageHtml(), { status: 200, headers: { "content-type": "text/html; charset=utf-8" } });
+  }
+  if (method === "GET") {
+    const policyRes = renderPolicyPage(path);
+    if (policyRes) return policyRes;
+  }
+
+  if (method === "POST" && (path === "/api/v1/webhooks/razorpay" || path === "/webhooks/razorpay")) {
+    return handleRazorpayWebhook(request, env.RAZORPAY_WEBHOOK_SECRET, ledgerStore, nowIso);
+  }
+  if (method === "POST" && (path === "/api/v1/webhooks/paypal" || path === "/webhooks/paypal")) {
+    const fetchFn: PayPalFetchLike = deps.fetchFn ?? ((input, init) => fetch(input, init));
+    return handlePayPalWebhook(request, { webhookId: env.PAYPAL_WEBHOOK_ID, clientId: env.PAYPAL_CLIENT_ID, clientSecret: env.PAYPAL_CLIENT_SECRET }, ledgerStore, fetchFn, nowIso);
+  }
+
+  if (path === "/api/v1/billing/checkout/razorpay" && method === "POST") {
+    const authRes = await authenticateBearerRequest(request, canonicalResourceUri, verifier, nowEpochSec);
+    return authRes.ok ? handleCheckoutRoute(request, "razorpay", authRes.auth, canonicalResourceUri) : authRes.response;
+  }
+  if (path === "/api/v1/billing/checkout/paypal" && method === "POST") {
+    const authRes = await authenticateBearerRequest(request, canonicalResourceUri, verifier, nowEpochSec);
+    return authRes.ok ? handleCheckoutRoute(request, "paypal", authRes.auth, canonicalResourceUri) : authRes.response;
+  }
+  if (path === "/api/v1/billing/entitlement" && method === "GET") {
+    const authRes = await authenticateBearerRequest(request, canonicalResourceUri, verifier, nowEpochSec);
+    return authRes.ok ? handleGetEntitlementRoute(request, authRes.auth, ledgerStore, overagePortalUrl, canonicalResourceUri) : authRes.response;
+  }
+
+  if (path === "/mcp" && method === "POST") {
+    let rpcReq: JsonRpcRequest;
+    try {
+      rpcReq = (await request.json()) as JsonRpcRequest;
+    } catch {
+      return jsonResponse({ jsonrpc: "2.0", id: null, error: { code: -32700, message: "PARSE_ERROR" } }, 400);
+    }
+    const ports = {
+      auth: {
+        authorizeToolCall(ctx: AuthContext, _tool: string, reqTenant?: string) {
+          if (reqTenant && reqTenant !== ctx.tenant_id) return { allowed: false as const, status: 403 as const, reason: "Cross-tenant denied", cross_tenant: true };
+          if (!ctx.scopes.includes("statute:read")) return { allowed: false as const, status: 403 as const, reason: "Missing statute:read scope", cross_tenant: false };
+          return { allowed: true as const, status: 200 as const };
+        },
+      },
+      audit: { record: () => undefined },
+      approval: { requiresHumanApproval: (toolName: string) => toolName.startsWith("statute_admin_") },
+      clock: { nowIsoUtc: () => nowIso },
+    };
+
+    if (DISCOVERY_METHODS.has(rpcReq.method)) {
+      return jsonResponse(handleJsonRpcRequest(rpcReq, PUBLIC_AUTH_CONTEXT, ports));
+    }
+    const authRes = await authenticateBearerRequest(request, canonicalResourceUri, verifier, nowEpochSec);
+    if (!authRes.ok) return authRes.response;
+
+    if (rpcReq.method === "tools/call") {
+      if (rpcReq.params?.requested_tenant_id && rpcReq.params.requested_tenant_id !== authRes.auth.tenant_id) {
+        return jsonResponse({ error: "FORBIDDEN", tenant_ref: await hashTenantRef(authRes.auth.tenant_id) }, 403);
+      }
+      const quota = await ledgerStore.consumeCallQuota(authRes.auth.tenant_id, nowIso);
+      if (!quota.allowed) {
+        return buildPaymentRequired402Response(quota.entitlement, overagePortalUrl, canonicalResourceUri, quota.reason);
+      }
+    }
+    return jsonResponse(handleJsonRpcRequest(rpcReq, authRes.auth, ports));
+  }
+
+  return jsonResponse({ error: "NOT_FOUND" }, 404);
+}
+
+export default createWorkerHandler();

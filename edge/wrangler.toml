@@ -1,0 +1,14 @@
+name = "bharat-statute-edge"
+main = "src/worker.ts"
+compatibility_date = "2026-11-01"
+routes = [{ pattern = "statute.srigenmedia.com", custom_domain = true }]
+
+[[d1_databases]]
+binding = "STATUTE_DB"
+database_name = "statute-db"
+migrations_dir = "migrations"
+
+[vars]
+X402_CRYPTO_ENABLED = "false"
+CANONICAL_RESOURCE_URI = "https://statute.srigenmedia.com/mcp"
+OVERAGE_402_PORTAL_URL = "https://vashishta.srigenmedia.com/402"
