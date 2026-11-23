@@ -1,0 +1,28 @@
+name: bharat-statute
+image: ghcr.io/srigenmedia/bharat-statute-mcp
+type: server
+meta:
+  category: compliance
+  tags:
+    - mcp
+    - dpdp
+    - india-compliance
+    - fema-edf
+    - gst
+about:
+  title: BharatStatute
+  description: Deterministic Indian DPDP 2025, CERT-In 6h/72h, GST LUT & FEMA EDF MCP oracle (Zero-PII).
+  icon: https://statute.srigenmedia.com/favicon.ico
+source:
+  project: https://github.com/srigenmedia/bharat-statute
+  branch: main
+  directory: docker/mcp-bridge
+run:
+  command:
+    - node
+    - /app/bin/bridge.mjs
+config:
+  secrets:
+    - name: BHARAT_STATUTE_API_KEY
+      env: BHARAT_STATUTE_API_KEY
+      example: bs_live_xxxxxxxxxxxxxxxx

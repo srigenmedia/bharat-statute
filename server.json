@@ -1,0 +1,62 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "com.srigenmedia/bharat-statute",
+  "title": "BharatStatute",
+  "description": "Deterministic Indian DPDP 2025, CERT-In 6h/72h, GST LUT & FEMA EDF MCP oracle (Zero-PII).",
+  "version": "0.1.0",
+  "websiteUrl": "https://statute.srigenmedia.com",
+  "repository": {
+    "url": "https://github.com/srigenmedia/bharat-statute",
+    "source": "github"
+  },
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://statute.srigenmedia.com/mcp",
+      "headers": [
+        {
+          "name": "Authorization",
+          "description": "Bearer token (BHARAT_STATUTE_API_KEY) issued at https://statute.srigenmedia.com",
+          "isRequired": true,
+          "isSecret": true
+        }
+      ]
+    }
+  ],
+  "packages": [
+    {
+      "registryType": "npm",
+      "registryBaseUrl": "https://registry.npmjs.org",
+      "identifier": "@srigenmedia/bharat-statute-mcp",
+      "version": "0.1.0",
+      "transport": {
+        "type": "stdio"
+      },
+      "environmentVariables": [
+        {
+          "name": "BHARAT_STATUTE_API_KEY",
+          "description": "BharatStatute OAuth 2.1 Bearer API key from https://statute.srigenmedia.com",
+          "isRequired": true,
+          "isSecret": true,
+          "format": "string"
+        }
+      ]
+    },
+    {
+      "registryType": "oci",
+      "identifier": "ghcr.io/srigenmedia/bharat-statute-mcp:0.1.0",
+      "transport": {
+        "type": "stdio"
+      },
+      "environmentVariables": [
+        {
+          "name": "BHARAT_STATUTE_API_KEY",
+          "description": "BharatStatute OAuth 2.1 Bearer API key from https://statute.srigenmedia.com",
+          "isRequired": true,
+          "isSecret": true,
+          "format": "string"
+        }
+      ]
+    }
+  ]
+}

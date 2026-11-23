@@ -1,0 +1,40 @@
+{
+  "name": "@srigenmedia/bharat-statute-mcp",
+  "version": "0.1.0",
+  "description": "Thin MIT stdio-to-Streamable-HTTP MCP bridge for BharatStatute (statute.srigenmedia.com).",
+  "license": "MIT",
+  "type": "module",
+  "mcpName": "com.srigenmedia/bharat-statute",
+  "homepage": "https://statute.srigenmedia.com",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/srigenmedia/bharat-statute.git",
+    "directory": "packages/bharat-statute-mcp-bridge"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "bin": {
+    "bharat-statute-mcp": "./bin/bridge.mjs"
+  },
+  "exports": {
+    ".": "./lib/transport.mjs"
+  },
+  "files": [
+    "bin/",
+    "lib/",
+    "LICENSE",
+    "README.md"
+  ],
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "dpdp",
+    "india-compliance",
+    "fema-edf",
+    "gst"
+  ]
+}

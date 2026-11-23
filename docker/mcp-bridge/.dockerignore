@@ -1,0 +1,12 @@
+.git
+.wrangler
+node_modules
+dist
+src
+edge
+tests
+docs
+*.env*
+*.pem
+*.key
+eval-report.json

@@ -72,7 +72,10 @@ footer{margin-top:24px;padding-top:14px;border-top:1px solid #E0E2E0;font-size:1
     <p>DPDP Act 2023 &amp; Rules 2025, CERT-In 6h vs 72h breach deadlines, 22-language consent validation, GST 18% / 0% LUT, and FEMA 23(R)/2026-RB EDF verification over OAuth 2.1 MCP.</p>
     <div class="banner" role="status">
       <div><strong>Paid MCP Cockpit Locked:</strong> Live <code>tools/call</code> execution requires an OAuth 2.1 Bearer token (RFC 8707 audience <code>https://statute.srigenmedia.com/mcp</code>) and an active subscription entitlement.</div>
-      <a class="cta" href="/.well-known/oauth-protected-resource">OAuth Resource Metadata</a>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <a class="cta" href="/diagnostic">Run Free May 2027 Readiness Diagnostic</a>
+        <a class="cta" href="/.well-known/oauth-protected-resource" style="background:#FFFFFF;color:#0B57D0;border:1px solid #E0E2E0">OAuth Resource Metadata</a>
+      </div>
     </div>
   </section>
   <section aria-label="Subscription tiers" class="grid">

@@ -12,6 +12,8 @@ import { handleCheckoutRoute, handleGetEntitlementRoute } from "./billing/checko
 import { createLedgerStore, type D1DatabaseLike, hashTenantRef } from "./billing/ledgerStore.js";
 import { handlePayPalWebhook, type PayPalFetchLike } from "./billing/paypalWebhook.js";
 import { handleRazorpayWebhook } from "./billing/razorpayWebhook.js";
+import { handleDiagnosticReadiness } from "./diagnostic/readinessScanner.js";
+import { renderDiagnosticPageHtml } from "./pages/diagnosticPage.js";
 import { renderLandingPageHtml } from "./pages/landingPage.js";
 import { renderPolicyPage } from "./pages/policyPages.js";
 
@@ -74,6 +76,8 @@ async function routeRequest(request: Request, env: WorkerEnv, deps: WorkerDeps):
   }
   if (method === "GET" && path === "/.well-known/glama.json") {
     return jsonResponse({
+      $schema: "https://glama.ai/mcp/schemas/server.json",
+      maintainers: ["srigenmedia"],
       name: "com.srigenmedia/bharat-statute",
       canonical_url: new URL(canonicalResourceUri).origin,
       mcp_endpoint: canonicalResourceUri,
@@ -85,6 +89,12 @@ async function routeRequest(request: Request, env: WorkerEnv, deps: WorkerDeps):
   }
   if (method === "GET" && path === "/") {
     return new Response(renderLandingPageHtml(), { status: 200, headers: { "content-type": "text/html; charset=utf-8" } });
+  }
+  if (method === "GET" && path === "/diagnostic") {
+    return new Response(renderDiagnosticPageHtml(), { status: 200, headers: { "content-type": "text/html; charset=utf-8" } });
+  }
+  if (method === "POST" && path === "/api/v1/diagnostic/readiness") {
+    return handleDiagnosticReadiness(request);
   }
   if (method === "GET") {
     const policyRes = renderPolicyPage(path);

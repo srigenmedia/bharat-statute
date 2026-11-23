@@ -1,0 +1,9 @@
+{
+  "package_name": "com.srigenmedia/bharat-statute",
+  "canonical_url": "https://statute.srigenmedia.com",
+  "openai_display_name": "BharatStatute",
+  "openai_short_description": "DPDP & FEMA EDF Oracle",
+  "registry_description": "Deterministic Indian DPDP 2025, CERT-In 6h/72h, GST LUT & FEMA EDF MCP oracle (Zero-PII).",
+  "awesome_remote_description": "Read-only Indian DPDP 2025, CERT-In 6h/72h breach, 22-lang consent & FEMA EDF statutory MCP oracle over OAuth 2.1.",
+  "anthropic_one_liner": "Deterministic statutory engineering MCP oracle for India DPDP Act 2023 & Rules 2025, CERT-In 6h vs 72h breach deadlines, 22-language consent, GST 18%/0% LUT, and FEMA EDF (Zero-PII)."
+}
