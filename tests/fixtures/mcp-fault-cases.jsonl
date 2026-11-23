@@ -1,0 +1,9 @@
+{"id":"PERM-01","category":"permission","tool":"statute_evaluate_dpdp_obligations","expected":"FORBIDDEN_403_SCOPE"}
+{"id":"PERM-02","category":"permission","tool":"statute_compute_breach_deadlines","expected":"FORBIDDEN_403_BOLA_CRITICAL"}
+{"id":"PERM-03","category":"permission","tool":"statute_admin_reload_rulepack","expected":"REQUIRES_HUMAN_APPROVAL"}
+{"id":"ARG-01","category":"argument","tool":"statute_evaluate_dpdp_obligations","expected":"INVALID_ARGUMENTS_MISSING_OR_TYPE"}
+{"id":"ARG-02","category":"argument","tool":"statute_validate_consent_notice","expected":"INVALID_ARGUMENTS_INJECTION_BLOCKED"}
+{"id":"ARG-03","category":"argument","tool":"statute_validate_export_edf_gst","expected":"INVALID_ARGUMENTS_EXTRA_KEY"}
+{"id":"ERR-01","category":"transport","tool":"statute_evaluate_dpdp_obligations","expected":"RETRY_429_CAPPED_AT_2"}
+{"id":"ERR-02","category":"transport","tool":"statute_compute_breach_deadlines","expected":"RETRY_500_AND_MALFORMED_JSON_HANDLED"}
+{"id":"ERR-03","category":"transport","tool":"statute_validate_export_edf_gst","expected":"ABORT_TIMEOUT_DEADLINE_EXCEEDED"}
