@@ -5,6 +5,12 @@
   "description": "Deterministic Indian DPDP 2025, CERT-In 6h/72h, GST LUT & FEMA EDF MCP oracle (Zero-PII).",
   "version": "0.1.0",
   "websiteUrl": "https://statute.srigenmedia.com",
+  "icons": [
+    {
+      "src": "https://raw.githubusercontent.com/srigenmedia/bharat-statute/main/assets/icon.svg",
+      "mimeType": "image/svg+xml"
+    }
+  ],
   "repository": {
     "url": "https://github.com/srigenmedia/bharat-statute",
     "source": "github"
@@ -29,22 +35,6 @@
       "registryBaseUrl": "https://registry.npmjs.org",
       "identifier": "@srigenmedia/bharat-statute-mcp",
       "version": "0.1.0",
-      "transport": {
-        "type": "stdio"
-      },
-      "environmentVariables": [
-        {
-          "name": "BHARAT_STATUTE_API_KEY",
-          "description": "BharatStatute OAuth 2.1 Bearer API key from https://statute.srigenmedia.com",
-          "isRequired": true,
-          "isSecret": true,
-          "format": "string"
-        }
-      ]
-    },
-    {
-      "registryType": "oci",
-      "identifier": "ghcr.io/srigenmedia/bharat-statute-mcp:0.1.0",
       "transport": {
         "type": "stdio"
       },

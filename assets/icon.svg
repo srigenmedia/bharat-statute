@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" role="img" aria-label="BharatStatute MCP icon">
+  <rect width="128" height="128" rx="24" fill="#FAF6EE" />
+  <rect x="8" y="8" width="112" height="112" rx="18" fill="none" stroke="#0B57D0" stroke-width="4" />
+  <rect x="59" y="28" width="10" height="62" rx="3" fill="#0B57D0" />
+  <rect x="38" y="90" width="52" height="10" rx="4" fill="#0B57D0" />
+  <path d="M28 42H100" stroke="#0B57D0" stroke-width="6" stroke-linecap="round" />
+  <path d="M36 42L24 68H48L36 42Z" fill="none" stroke="#0B57D0" stroke-width="4" stroke-linejoin="round" />
+  <path d="M92 42L80 68H104L92 42Z" fill="none" stroke="#0B57D0" stroke-width="4" stroke-linejoin="round" />
+  <circle cx="64" cy="26" r="6" fill="#0B57D0" />
+</svg>
