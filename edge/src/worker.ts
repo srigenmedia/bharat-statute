@@ -8,6 +8,7 @@ import {
   createHs256JwtVerifier,
   type TokenVerifier,
 } from "./auth/oauthGuard.js";
+import { handleSelfServeAuth } from "./auth/selfServeAuth.js";
 import { handleCheckoutRoute, handleGetEntitlementRoute } from "./billing/checkoutRoutes.js";
 import { createLedgerStore, type D1DatabaseLike, hashTenantRef } from "./billing/ledgerStore.js";
 import { handlePayPalWebhook, type PayPalFetchLike } from "./billing/paypalWebhook.js";
@@ -27,6 +28,7 @@ export type WorkerEnv = {
   readonly PAYPAL_WEBHOOK_ID?: string;
   readonly PAYPAL_CLIENT_ID?: string;
   readonly PAYPAL_CLIENT_SECRET?: string;
+  readonly GOOGLE_CLIENT_ID?: string;
 };
 
 export type WorkerDeps = {
@@ -88,13 +90,16 @@ async function routeRequest(request: Request, env: WorkerEnv, deps: WorkerDeps):
     });
   }
   if (method === "GET" && path === "/") {
-    return new Response(renderLandingPageHtml(), { status: 200, headers: { "content-type": "text/html; charset=utf-8" } });
+    return new Response(renderLandingPageHtml(env.GOOGLE_CLIENT_ID), { status: 200, headers: { "content-type": "text/html; charset=utf-8" } });
   }
   if (method === "GET" && path === "/diagnostic") {
     return new Response(renderDiagnosticPageHtml(), { status: 200, headers: { "content-type": "text/html; charset=utf-8" } });
   }
   if (method === "POST" && path === "/api/v1/diagnostic/readiness") {
     return handleDiagnosticReadiness(request);
+  }
+  if (method === "POST" && (path === "/api/v1/auth/session" || path === "/api/v1/auth/google")) {
+    return handleSelfServeAuth(request, env, ledgerStore, nowIso, deps.fetchFn);
   }
   if (method === "GET") {
     const policyRes = renderPolicyPage(path);

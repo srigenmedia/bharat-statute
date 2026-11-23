@@ -8,7 +8,12 @@ function formatUsd(minor: number): string {
   return `USD ${(minor / 100).toFixed(2)}`;
 }
 
-export function renderLandingPageHtml(): string {
+function escapeAttr(value: string): string {
+  return value.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+
+export function renderLandingPageHtml(googleClientId = ""): string {
+  const safeClientId = googleClientId.trim();
   const tierCards = STATUTE_TIER_ORDER.map((tierId) => {
     const sku = STATUTE_SKU_CATALOG[tierId];
     return `<article class="tier">
@@ -24,9 +29,14 @@ export function renderLandingPageHtml(): string {
         <div><strong>${formatUsd(sku.usd.total_minor)}</strong> (${sku.usd.tax_regime})</div>
         <div class="sub">FEMA Purpose ${sku.usd.sac_or_purpose_code} | PayPal USD</div>
       </div>
+      <div class="tier-actions">
+        <button class="cta sub-btn" type="button" data-tier="${sku.tier_id}" data-rail="razorpay">Subscribe — Razorpay (INR)</button>
+        <button class="cta-sec sub-btn" type="button" data-tier="${sku.tier_id}" data-rail="paypal">Subscribe — PayPal (USD)</button>
+      </div>
     </article>`;
   }).join("\n");
 
+  const gsiTag = safeClientId ? '<script src="https://accounts.google.com/gsi/client" async defer></script>' : "";
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -41,10 +51,14 @@ html,body{margin:0;padding:0;max-width:100%;overflow-x:hidden;background:#FAF6EE
 .brand{font-weight:700;font-size:18px;color:#1F1F1F;text-decoration:none}
 .links{display:flex;gap:14px;flex-wrap:wrap}
 .links a{color:#0B57D0;text-decoration:none;font-weight:600;font-size:14px}
-.hero{background:#FFFFFF;border:1px solid #E0E2E0;border-radius:14px;padding:22px;margin-top:18px}
+.hero,.auth-bar{background:#FFFFFF;border:1px solid #E0E2E0;border-radius:14px;padding:20px;margin-top:18px}
 .hero h1{margin:0 0 8px;font-size:26px;line-height:1.25}
 .banner{margin-top:14px;padding:12px 14px;border-radius:10px;background:#FAF6EE;border:1px solid #E0E2E0;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
-.cta{background:#0B57D0;color:#FFFFFF;padding:8px 14px;border-radius:8px;text-decoration:none;font-weight:600;font-size:13px;white-space:nowrap}
+.cta,.cta-sec{padding:9px 14px;border-radius:8px;text-decoration:none;font-weight:600;font-size:13px;white-space:nowrap;cursor:pointer}
+.cta{background:#0B57D0;color:#FFFFFF;border:none}
+.cta-sec{background:#FFFFFF;color:#0B57D0;border:1px solid #E0E2E0}
+.auth-row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.auth-row input[type="email"]{flex:1;min-width:220px;padding:9px 12px;border:1px solid #E0E2E0;border-radius:8px;font-size:14px;background:#FFFFFF;color:#1F1F1F}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;margin-top:18px}
 .tier{background:#FFFFFF;border:1px solid #E0E2E0;border-radius:12px;padding:16px;display:flex;flex-direction:column;gap:10px}
 .tier-top{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
@@ -52,15 +66,18 @@ html,body{margin:0;padding:0;max-width:100%;overflow-x:hidden;background:#FAF6EE
 .pill{background:#E8F0FE;color:#0B57D0;border-radius:999px;padding:2px 8px;font-size:12px;font-weight:600;white-space:nowrap}
 .num{font-variant-numeric:tabular-nums}
 .price-row{border-top:1px solid #E0E2E0;padding-top:8px;font-size:13px}
-.sub{font-size:12px;color:#444746;margin-top:2px}
+.sub{font-size:12px;color:#444746;margin-top:4px}
+.tier-actions{display:flex;flex-direction:column;gap:8px;margin-top:auto;padding-top:8px;border-top:1px solid #E0E2E0}
+pre{background:#FAF6EE;border:1px solid #E0E2E0;border-radius:8px;padding:10px;overflow-x:auto;font-size:12px;margin:10px 0 0}
 footer{margin-top:24px;padding-top:14px;border-top:1px solid #E0E2E0;font-size:13px;color:#444746;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
-</style>
+</style>${gsiTag}
 </head>
 <body>
 <main class="wrap">
   <header class="topbar">
     <a class="brand" href="/">BharatStatute — SriGenMedia</a>
     <nav class="links" aria-label="Legal and policy links">
+      <a href="#pricing">Pricing</a>
       <a href="/terms">Terms</a>
       <a href="/privacy">Privacy</a>
       <a href="/refund">Refund</a>
@@ -74,11 +91,20 @@ footer{margin-top:24px;padding-top:14px;border-top:1px solid #E0E2E0;font-size:1
       <div><strong>Paid MCP Cockpit Locked:</strong> Live <code>tools/call</code> execution requires an OAuth 2.1 Bearer token (RFC 8707 audience <code>https://statute.srigenmedia.com/mcp</code>) and an active subscription entitlement.</div>
       <div style="display:flex;gap:8px;flex-wrap:wrap">
         <a class="cta" href="/diagnostic">Run Free May 2027 Readiness Diagnostic</a>
-        <a class="cta" href="/.well-known/oauth-protected-resource" style="background:#FFFFFF;color:#0B57D0;border:1px solid #E0E2E0">OAuth Resource Metadata</a>
+        <a class="cta-sec" href="/.well-known/oauth-protected-resource">OAuth Resource Metadata</a>
       </div>
     </div>
   </section>
-  <section aria-label="Subscription tiers" class="grid">
+  <section class="auth-bar" aria-label="Self-serve sign-in and checkout">
+    <div class="auth-row">
+      <input id="work-email" type="email" value="" placeholder="you@company.com" autocomplete="email" aria-label="Work email">
+      <button id="email-signin-btn" class="cta" type="button">Continue with Work Email</button>
+      <div id="google-signin-btn" data-client-id="${escapeAttr(safeClientId)}"></div>
+    </div>
+    <div id="auth-status" class="sub" role="status">Sign in with Google or your work email to mint an RFC 8707 Bearer token and start checkout.</div>
+    <pre id="session-out" hidden></pre>
+  </section>
+  <section id="pricing" aria-label="Subscription tiers" class="grid">
     ${tierCards}
   </section>
   <footer>
@@ -86,6 +112,60 @@ footer{margin-top:24px;padding-top:14px;border-top:1px solid #E0E2E0;font-size:1
     <span>Deterministic statutory engineering oracle — not formal legal counsel.</span>
   </footer>
 </main>
+<script>
+(function(){
+  var emailEl=document.getElementById("work-email"),statusEl=document.getElementById("auth-status"),outEl=document.getElementById("session-out");
+  var gBtn=document.getElementById("google-signin-btn"),session=null;
+  function show(msg,data){statusEl.textContent=msg;if(data!==undefined){outEl.hidden=false;outEl.textContent=JSON.stringify(data,null,2);}}
+  function saveSession(d){
+    session=d;
+    show("Authenticated "+d.tenant_id+" (entitlement: "+d.status+", active: "+String(d.active)+"). Select a tier below to quote checkout.",d);
+    return d;
+  }
+  async function postJson(url,body,token){
+    var headers={"content-type":"application/json"};
+    if(token)headers.authorization="Bearer "+token;
+    var r=await fetch(url,{method:"POST",headers:headers,body:JSON.stringify(body)});
+    var d=await r.json();
+    if(!r.ok)throw new Error(d.error||("HTTP_"+r.status));
+    return d;
+  }
+  async function signInWithEmail(){
+    var email=(emailEl.value||"").trim();
+    if(!email){emailEl.focus();show("Enter a valid work email first.");return null;}
+    var d=await postJson("/api/v1/auth/session",{email:email});
+    return saveSession(d);
+  }
+  emailEl.addEventListener("input",function(){session=null;});
+  document.getElementById("email-signin-btn").addEventListener("click",function(){
+    signInWithEmail().catch(function(err){show("Sign-in failed: "+err.message);});
+  });
+  document.querySelectorAll(".sub-btn").forEach(function(btn){
+    btn.addEventListener("click",async function(){
+      try{
+        var activeSession=session||(await signInWithEmail());
+        if(!activeSession)return;
+        var tierId=btn.getAttribute("data-tier"),rail=btn.getAttribute("data-rail");
+        var currency=rail==="razorpay"?"INR":"USD";
+        var chk=await postJson("/api/v1/billing/checkout/"+rail,{tier_id:tierId,currency:currency},activeSession.token);
+        show("Checkout quote ready via "+rail+" ("+currency+"). Entitlement activates after webhook confirmation.",chk);
+      }catch(err){show("Checkout failed: "+err.message);}
+    });
+  });
+  var clientId=gBtn.getAttribute("data-client-id")||"";
+  function initGoogle(){
+    if(!clientId||!window.google||!window.google.accounts||!window.google.accounts.id)return;
+    window.google.accounts.id.initialize({
+      client_id:clientId,
+      callback:function(resp){
+        postJson("/api/v1/auth/google",{id_token:resp.credential}).then(saveSession).catch(function(err){show("Google sign-in failed: "+err.message);});
+      }
+    });
+    window.google.accounts.id.renderButton(gBtn,{theme:"outline",size:"medium"});
+  }
+  window.addEventListener("load",initGoogle);
+})();
+</script>
 </body>
 </html>`;
 }
