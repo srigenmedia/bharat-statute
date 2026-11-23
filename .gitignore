@@ -1,0 +1,7 @@
+node_modules/
+dist/
+.wrangler/
+coverage/
+*.log
+*.tgz
+.DS_Store
