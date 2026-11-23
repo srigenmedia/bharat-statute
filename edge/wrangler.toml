@@ -6,6 +6,7 @@ routes = [{ pattern = "statute.srigenmedia.com", custom_domain = true }]
 [[d1_databases]]
 binding = "STATUTE_DB"
 database_name = "statute-db"
+database_id = "eb3e750c-7858-4c02-ad48-13174576a3d3"
 migrations_dir = "migrations"
 
 [vars]
