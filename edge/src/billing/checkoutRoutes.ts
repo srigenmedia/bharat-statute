@@ -1,4 +1,5 @@
 import { type AuthContext } from "../../../src/mcp/serverAdapter.js";
+import { createHostedCheckoutSession, type GatewayCheckoutEnv, type GatewayFetchLike } from "./gatewayCheckout.js";
 import { hashTenantRef, type LedgerStore } from "./ledgerStore.js";
 import { type BillingCurrency, resolveSkuQuote, STATUTE_TIER_ORDER } from "./skuCatalog.js";
 
@@ -8,7 +9,20 @@ type CheckoutRequestBody = {
   readonly client_amount_minor?: unknown;
   readonly amount_minor?: unknown;
   readonly tenant_id?: unknown;
+  readonly plan_id?: unknown;
+  readonly razorpay_plan_id?: unknown;
+  readonly paypal_plan_id?: unknown;
+  readonly price?: unknown;
+  readonly amount?: unknown;
 };
+
+const TAMPER_FIELDS: ReadonlyArray<keyof CheckoutRequestBody> = [
+  "plan_id",
+  "razorpay_plan_id",
+  "paypal_plan_id",
+  "price",
+  "amount",
+];
 
 function jsonResponse(body: Record<string, unknown>, status: number): Response {
   return new Response(JSON.stringify(body), {
@@ -22,6 +36,8 @@ export async function handleCheckoutRoute(
   provider: "razorpay" | "paypal",
   auth: AuthContext,
   canonicalResourceUri: string,
+  env: GatewayCheckoutEnv,
+  fetchFn: GatewayFetchLike,
 ): Promise<Response> {
   let body: CheckoutRequestBody;
   try {
@@ -32,6 +48,12 @@ export async function handleCheckoutRoute(
     body = parsed as CheckoutRequestBody;
   } catch {
     return jsonResponse({ error: "INVALID_JSON" }, 400);
+  }
+
+  for (const field of TAMPER_FIELDS) {
+    if (body[field] !== undefined) {
+      return jsonResponse({ error: "CLIENT_PRICE_OR_PLAN_TAMPER", detail: `Rejected client-supplied ${field}.` }, 400);
+    }
   }
 
   if (typeof body.tenant_id === "string" && body.tenant_id !== auth.tenant_id) {
@@ -54,12 +76,34 @@ export async function handleCheckoutRoute(
 
   const tenantRef = await hashTenantRef(auth.tenant_id);
   const origin = new URL(canonicalResourceUri).origin;
+  const rawIdemp = request.headers.get("Idempotency-Key")?.trim() ?? "";
+  const idempotencyKey =
+    rawIdemp.length >= 6
+      ? rawIdemp
+      : `statute_${tenantRef.slice(0, 8)}_${resolved.quote.tier_id}_${crypto.randomUUID().slice(0, 8)}`;
+
+  const hosted = await createHostedCheckoutSession(
+    provider,
+    resolved.quote,
+    auth.tenant_id,
+    idempotencyKey,
+    origin,
+    env,
+    fetchFn,
+  );
+  if (!hosted.ok) {
+    return jsonResponse({ error: hosted.code, detail: hosted.detail }, hosted.status);
+  }
+
   return jsonResponse(
     {
       ok: true,
       provider,
-      checkout_mode: "server_quoted_pending_webhook",
+      checkout_mode: "hosted_subscription_pending_webhook",
       entitlement_activated: false,
+      subscription_id: hosted.subscription_id,
+      plan_id: hosted.plan_id,
+      checkout_url: hosted.checkout_url,
       tenant_ref: tenantRef,
       quote: resolved.quote,
       checkout_metadata:

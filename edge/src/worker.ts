@@ -24,10 +24,13 @@ export type WorkerEnv = {
   readonly CANONICAL_RESOURCE_URI?: string;
   readonly OVERAGE_402_PORTAL_URL?: string;
   readonly OAUTH_JWT_SECRET?: string;
+  readonly RAZORPAY_KEY_ID?: string;
+  readonly RAZORPAY_KEY_SECRET?: string;
   readonly RAZORPAY_WEBHOOK_SECRET?: string;
   readonly PAYPAL_WEBHOOK_ID?: string;
   readonly PAYPAL_CLIENT_ID?: string;
   readonly PAYPAL_CLIENT_SECRET?: string;
+  readonly PAYPAL_API_BASE?: string;
   readonly GOOGLE_CLIENT_ID?: string;
 };
 
@@ -116,11 +119,17 @@ async function routeRequest(request: Request, env: WorkerEnv, deps: WorkerDeps):
 
   if (path === "/api/v1/billing/checkout/razorpay" && method === "POST") {
     const authRes = await authenticateBearerRequest(request, canonicalResourceUri, verifier, nowEpochSec);
-    return authRes.ok ? handleCheckoutRoute(request, "razorpay", authRes.auth, canonicalResourceUri) : authRes.response;
+    const fetchFn: PayPalFetchLike = deps.fetchFn ?? ((input, init) => fetch(input, init));
+    return authRes.ok
+      ? handleCheckoutRoute(request, "razorpay", authRes.auth, canonicalResourceUri, env, fetchFn)
+      : authRes.response;
   }
   if (path === "/api/v1/billing/checkout/paypal" && method === "POST") {
     const authRes = await authenticateBearerRequest(request, canonicalResourceUri, verifier, nowEpochSec);
-    return authRes.ok ? handleCheckoutRoute(request, "paypal", authRes.auth, canonicalResourceUri) : authRes.response;
+    const fetchFn: PayPalFetchLike = deps.fetchFn ?? ((input, init) => fetch(input, init));
+    return authRes.ok
+      ? handleCheckoutRoute(request, "paypal", authRes.auth, canonicalResourceUri, env, fetchFn)
+      : authRes.response;
   }
   if (path === "/api/v1/billing/entitlement" && method === "GET") {
     const authRes = await authenticateBearerRequest(request, canonicalResourceUri, verifier, nowEpochSec);

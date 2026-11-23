@@ -102,6 +102,7 @@ footer{margin-top:24px;padding-top:14px;border-top:1px solid #E0E2E0;font-size:1
       <div id="google-signin-btn" data-client-id="${escapeAttr(safeClientId)}"></div>
     </div>
     <div id="auth-status" class="sub" role="status">Sign in with Google or your work email to mint an RFC 8707 Bearer token and start checkout.</div>
+    <div id="checkout-link-row" class="sub" hidden></div>
     <pre id="session-out" hidden></pre>
   </section>
   <section id="pricing" aria-label="Subscription tiers" class="grid">
@@ -115,16 +116,37 @@ footer{margin-top:24px;padding-top:14px;border-top:1px solid #E0E2E0;font-size:1
 <script>
 (function(){
   var emailEl=document.getElementById("work-email"),statusEl=document.getElementById("auth-status"),outEl=document.getElementById("session-out");
-  var gBtn=document.getElementById("google-signin-btn"),session=null;
+  var gBtn=document.getElementById("google-signin-btn"),linkRow=document.getElementById("checkout-link-row"),session=null,pollId=0;
   function show(msg,data){statusEl.textContent=msg;if(data!==undefined){outEl.hidden=false;outEl.textContent=JSON.stringify(data,null,2);}}
+  function setCheckoutLink(url){
+    linkRow.textContent="";
+    if(typeof url==="string"&&url.indexOf("https://")===0){
+      linkRow.hidden=false;
+      var a=document.createElement("a");a.href=url;a.target="_blank";a.rel="noopener noreferrer";a.className="cta-sec";a.textContent="Open Hosted Checkout";
+      linkRow.appendChild(a);
+    }else{linkRow.hidden=true;}
+  }
+  function stopPoll(){if(pollId){window.clearInterval(pollId);pollId=0;}}
+  function startPoll(token){
+    stopPoll();
+    pollId=window.setInterval(async function(){
+      try{
+        var r=await fetch("/api/v1/billing/entitlement",{headers:{authorization:"Bearer "+token}});
+        if(!r.ok)return;
+        var d=await r.json();
+        if(d&&d.entitlement&&d.entitlement.status==="active"){stopPoll();setCheckoutLink("");show("Subscription active (webhook verified). Copy your RFC 8707 Bearer token below.",{token:token,entitlement:d.entitlement});}
+      }catch{}
+    },5000);
+  }
   function saveSession(d){
     session=d;
-    show("Authenticated "+d.tenant_id+" (entitlement: "+d.status+", active: "+String(d.active)+"). Select a tier below to quote checkout.",d);
+    show("Authenticated "+d.tenant_id+" (entitlement: "+d.status+", active: "+String(d.active)+"). Select a tier below to start hosted checkout.",d);
     return d;
   }
-  async function postJson(url,body,token){
+  async function postJson(url,body,token,extraHeaders){
     var headers={"content-type":"application/json"};
     if(token)headers.authorization="Bearer "+token;
+    if(extraHeaders)Object.keys(extraHeaders).forEach(function(k){headers[k]=extraHeaders[k];});
     var r=await fetch(url,{method:"POST",headers:headers,body:JSON.stringify(body)});
     var d=await r.json();
     if(!r.ok)throw new Error(d.error||("HTTP_"+r.status));
@@ -136,7 +158,7 @@ footer{margin-top:24px;padding-top:14px;border-top:1px solid #E0E2E0;font-size:1
     var d=await postJson("/api/v1/auth/session",{email:email});
     return saveSession(d);
   }
-  emailEl.addEventListener("input",function(){session=null;});
+  emailEl.addEventListener("input",function(){session=null;stopPoll();setCheckoutLink("");});
   document.getElementById("email-signin-btn").addEventListener("click",function(){
     signInWithEmail().catch(function(err){show("Sign-in failed: "+err.message);});
   });
@@ -147,11 +169,20 @@ footer{margin-top:24px;padding-top:14px;border-top:1px solid #E0E2E0;font-size:1
         if(!activeSession)return;
         var tierId=btn.getAttribute("data-tier"),rail=btn.getAttribute("data-rail");
         var currency=rail==="razorpay"?"INR":"USD";
-        var chk=await postJson("/api/v1/billing/checkout/"+rail,{tier_id:tierId,currency:currency},activeSession.token);
-        show("Checkout quote ready via "+rail+" ("+currency+"). Entitlement activates after webhook confirmation.",chk);
+        var idemp="statute_"+Date.now()+"_"+Math.random().toString(36).slice(2,8);
+        var chk=await postJson("/api/v1/billing/checkout/"+rail,{tier_id:tierId,currency:currency},activeSession.token,{"Idempotency-Key":idemp});
+        if(chk.checkout_url){
+          setCheckoutLink(chk.checkout_url);
+          window.open(chk.checkout_url,"_blank","noopener,noreferrer");
+          startPoll(activeSession.token);
+          show("Pending Payment Verification via "+rail+" ("+currency+"). Complete checkout in the opened window — access activates only after webhook confirmation.",chk);
+        }else{throw new Error("MISSING_CHECKOUT_URL");}
       }catch(err){show("Checkout failed: "+err.message);}
     });
   });
+  var qs=new URLSearchParams(window.location.search||"");
+  if(qs.get("checkout")==="success"){show("Checkout returned — waiting for gateway webhook confirmation before activating entitlement.");}
+  else if(qs.get("checkout")==="cancelled"){show("Checkout cancelled before payment capture. No entitlement was changed.");}
   var clientId=gBtn.getAttribute("data-client-id")||"";
   function initGoogle(){
     if(!clientId||!window.google||!window.google.accounts||!window.google.accounts.id)return;

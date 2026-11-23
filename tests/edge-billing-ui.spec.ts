@@ -12,6 +12,7 @@ function makeEnv(db = createMockD1Database(), overrides: Partial<WorkerEnv> = {}
   return {
     STATUTE_DB: db, X402_CRYPTO_ENABLED: "false", CANONICAL_RESOURCE_URI: CANONICAL_RESOURCE,
     OVERAGE_402_PORTAL_URL: "https://vashishta.srigenmedia.com/402", OAUTH_JWT_SECRET: JWT_SECRET,
+    RAZORPAY_KEY_ID: "rzp_test_key", RAZORPAY_KEY_SECRET: "rzp_test_secret",
     RAZORPAY_WEBHOOK_SECRET: RZP_SECRET, PAYPAL_WEBHOOK_ID: "WH-TEST-123", PAYPAL_CLIENT_ID: "pp-client-test",
     PAYPAL_CLIENT_SECRET: "pp-secret-test", ...overrides,
   };
@@ -90,31 +91,66 @@ describe("BharatStatute Week 2 Edge Billing, OAuth 2.1, 402 & ui:// MCP Apps", (
     expect(unpaidBody.overage_portal_url).toBe("https://vashishta.srigenmedia.com/402");
   });
 
-  it("rejects checkout price tampering with 400 and never activates entitlement before webhook", async () => {
+  it("rejects checkout price/plan tampering, fails closed on missing secrets or 502, and creates hosted Razorpay/PayPal URLs", async () => {
     const db = createMockD1Database();
-    const worker = createWorkerHandler({ nowIsoUtc: () => "2026-11-23T05:00:00Z" });
+    let failUpstream = false;
+    let lastRzpBody: Record<string, unknown> = {};
+    const worker = createWorkerHandler({
+      nowIsoUtc: () => "2026-11-23T05:00:00Z",
+      fetchFn: async (url, init) => {
+        if (failUpstream) return new Response("upstream down", { status: 500 });
+        if (url === "https://api-m.paypal.com/v1/oauth2/token") return new Response(JSON.stringify({ access_token: "pp-tok-1" }), { status: 200 });
+        if (url === "https://api-m.paypal.com/v1/billing/subscriptions") {
+          return new Response(JSON.stringify({ id: "I-PP-CHK-1", links: [{ rel: "approve", href: "https://www.paypal.com/webapps/billing/subscriptions?ba_token=BA-1" }] }), { status: 201 });
+        }
+        if (url === "https://api.razorpay.com/v1/subscriptions") {
+          lastRzpBody = JSON.parse(String(init.body ?? "{}")) as Record<string, unknown>;
+          return new Response(JSON.stringify({ id: "sub_rzp_chk_1", short_url: "https://rzp.io/rzp/statuteChk1" }), { status: 200 });
+        }
+        return new Response("unexpected url", { status: 500 });
+      },
+    });
     const env = makeEnv(db);
     const token = await signTestJwtHs256({ sub: "u1", tenant_id: "t-chk", scopes: ["statute:read"], aud: CANONICAL_RESOURCE, exp: 1900000000 }, JWT_SECRET);
+    const postChk = (rail: "razorpay" | "paypal", body: Record<string, unknown>, customEnv = env) =>
+      worker.fetch(new Request(`https://statute.srigenmedia.com/api/v1/billing/checkout/${rail}`, {
+        method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${token}`, "Idempotency-Key": "idemp-statute-1" },
+        body: JSON.stringify(body),
+      }), customEnv);
 
-    const tamperRes = await worker.fetch(new Request("https://statute.srigenmedia.com/api/v1/billing/checkout/razorpay", {
-      method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
-      body: JSON.stringify({ tier_id: "fiduciary_core", currency: "INR", client_amount_minor: 100 }),
-    }), env);
-    expect(tamperRes.status).toBe(400);
+    expect((await postChk("razorpay", { tier_id: "fiduciary_core", currency: "INR", client_amount_minor: 100 })).status).toBe(400);
+    expect((await postChk("razorpay", { tier_id: "starter_ca", currency: "INR", plan_id: "plan_evil" })).status).toBe(400);
+    expect((await worker.fetch(new Request("https://statute.srigenmedia.com/api/v1/billing/entitlement?tenant_id=t-other", { headers: { authorization: `Bearer ${token}` } }), env)).status).toBe(403);
 
-    const bolaRes = await worker.fetch(new Request("https://statute.srigenmedia.com/api/v1/billing/entitlement?tenant_id=t-other", {
-      headers: { authorization: `Bearer ${token}` },
-    }), env);
-    expect(bolaRes.status).toBe(403);
+    const noRzp = await postChk("razorpay", { tier_id: "starter_ca", currency: "INR" }, makeEnv(db, { RAZORPAY_KEY_ID: "" }));
+    expect(noRzp.status).toBe(503);
+    expect(((await noRzp.json()) as { error: string }).error).toBe("GATEWAY_SECRETS_MISSING");
+    const noPp = await postChk("paypal", { tier_id: "starter_ca", currency: "USD" }, makeEnv(db, { PAYPAL_CLIENT_SECRET: "" }));
+    expect(noPp.status).toBe(503);
+    expect(((await noPp.json()) as { error: string }).error).toBe("GATEWAY_SECRETS_MISSING");
 
-    const okChk = await worker.fetch(new Request("https://statute.srigenmedia.com/api/v1/billing/checkout/paypal", {
-      method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
-      body: JSON.stringify({ tier_id: "starter_ca", currency: "USD" }),
-    }), env);
-    expect(okChk.status).toBe(200);
-    const okChkBody = (await okChk.json()) as { entitlement_activated: boolean; quote: { pricing: { total_minor: number } } };
-    expect(okChkBody.entitlement_activated).toBe(false);
-    expect(okChkBody.quote.pricing.total_minor).toBe(9900);
+    failUpstream = true;
+    expect((await postChk("razorpay", { tier_id: "starter_ca", currency: "INR" })).status).toBe(502);
+    expect((await postChk("paypal", { tier_id: "starter_ca", currency: "USD" })).status).toBe(502);
+    failUpstream = false;
+
+    const ppRes = await postChk("paypal", { tier_id: "starter_ca", currency: "USD" });
+    expect(ppRes.status).toBe(200);
+    const ppBody = (await ppRes.json()) as { entitlement_activated: boolean; checkout_url: string; subscription_id: string; checkout_metadata: { custom_id: string }; quote: { pricing: { total_minor: number } } };
+    expect(ppBody.entitlement_activated).toBe(false);
+    expect(ppBody.checkout_url).toBe("https://www.paypal.com/webapps/billing/subscriptions?ba_token=BA-1");
+    expect(ppBody.subscription_id).toBe("I-PP-CHK-1");
+    expect(ppBody.checkout_metadata.custom_id).toBe("t-chk|starter_ca");
+    expect(ppBody.quote.pricing.total_minor).toBe(9900);
+
+    const rzpRes = await postChk("razorpay", { tier_id: "pilot_30d", currency: "INR" });
+    expect(rzpRes.status).toBe(200);
+    const rzpBody = (await rzpRes.json()) as { entitlement_activated: boolean; checkout_url: string; subscription_id: string };
+    expect(rzpBody.entitlement_activated).toBe(false);
+    expect(rzpBody.checkout_url).toBe("https://rzp.io/rzp/statuteChk1");
+    expect(rzpBody.subscription_id).toBe("sub_rzp_chk_1");
+    expect(lastRzpBody.total_count).toBe(1);
+    expect(lastRzpBody.notes).toMatchObject({ tenant_id: "t-chk", tier_id: "pilot_30d" });
     expect(db.entitlements.get("t-chk")).toBeUndefined();
   });
 

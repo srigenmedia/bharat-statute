@@ -15,6 +15,8 @@ export type StatuteSkuEntry = {
   readonly display_name: string;
   readonly cadence: "monthly" | "30d";
   readonly monthly_call_limit: number;
+  readonly razorpay_plan_id: string;
+  readonly paypal_plan_id: string;
   readonly usd: CurrencySkuPricing;
   readonly inr: CurrencySkuPricing;
 };
@@ -24,6 +26,8 @@ export type ResolvedSkuQuote = {
   readonly display_name: string;
   readonly cadence: "monthly" | "30d";
   readonly monthly_call_limit: number;
+  readonly razorpay_plan_id: string;
+  readonly paypal_plan_id: string;
   readonly pricing: CurrencySkuPricing;
 };
 
@@ -44,6 +48,8 @@ export const STATUTE_SKU_CATALOG: Readonly<Record<StatuteTierId, StatuteSkuEntry
     display_name: "Starter CA / Boutique Practice",
     cadence: "monthly",
     monthly_call_limit: 2500,
+    razorpay_plan_id: "plan_U3hnYjkkIYYs24",
+    paypal_plan_id: "P-92X83339RM695563WNMCH2CA",
     usd: { currency: "USD", base_minor: 9900, tax_minor: 0, total_minor: 9900, tax_regime: "0% LUT", sac_or_purpose_code: "P0802" },
     inr: { currency: "INR", base_minor: 799900, tax_minor: 143982, total_minor: 943882, tax_regime: "18% GST", sac_or_purpose_code: "SAC 998315" },
   }),
@@ -52,6 +58,8 @@ export const STATUTE_SKU_CATALOG: Readonly<Record<StatuteTierId, StatuteSkuEntry
     display_name: "Fiduciary Core",
     cadence: "monthly",
     monthly_call_limit: 15000,
+    razorpay_plan_id: "plan_U3hnZ2wQlaElhx",
+    paypal_plan_id: "P-19W00686EY7423538NMCH2CA",
     usd: { currency: "USD", base_minor: 17900, tax_minor: 0, total_minor: 17900, tax_regime: "0% LUT", sac_or_purpose_code: "P0802" },
     inr: { currency: "INR", base_minor: 1499900, tax_minor: 269982, total_minor: 1769882, tax_regime: "18% GST", sac_or_purpose_code: "SAC 998315" },
   }),
@@ -60,6 +68,8 @@ export const STATUTE_SKU_CATALOG: Readonly<Record<StatuteTierId, StatuteSkuEntry
     display_name: "Enterprise GCC",
     cadence: "monthly",
     monthly_call_limit: 75000,
+    razorpay_plan_id: "plan_U3hnZJAi3x1TcI",
+    paypal_plan_id: "P-3JG649335K5994911NMCH2CI",
     usd: { currency: "USD", base_minor: 39900, tax_minor: 0, total_minor: 39900, tax_regime: "0% LUT", sac_or_purpose_code: "P0802" },
     inr: { currency: "INR", base_minor: 3299900, tax_minor: 593982, total_minor: 3893882, tax_regime: "18% GST", sac_or_purpose_code: "SAC 998315" },
   }),
@@ -68,6 +78,8 @@ export const STATUTE_SKU_CATALOG: Readonly<Record<StatuteTierId, StatuteSkuEntry
     display_name: "30-Day Compliance Pilot",
     cadence: "30d",
     monthly_call_limit: 25000,
+    razorpay_plan_id: "plan_U3hnZd4M4CdAkv",
+    paypal_plan_id: "P-7RX12475BA161230SNMCH2CI",
     usd: { currency: "USD", base_minor: 30000, tax_minor: 0, total_minor: 30000, tax_regime: "0% LUT", sac_or_purpose_code: "P0802" },
     inr: { currency: "INR", base_minor: 2500000, tax_minor: 450000, total_minor: 2950000, tax_regime: "18% GST", sac_or_purpose_code: "SAC 998315" },
   }),
@@ -114,6 +126,8 @@ export function resolveSkuQuote(
       display_name: entry.display_name,
       cadence: entry.cadence,
       monthly_call_limit: entry.monthly_call_limit,
+      razorpay_plan_id: entry.razorpay_plan_id,
+      paypal_plan_id: entry.paypal_plan_id,
       pricing,
     },
   };
