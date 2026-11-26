@@ -58,7 +58,6 @@ html,body{margin:0;padding:0;max-width:100%;overflow-x:hidden;background:#FAF6EE
 .cta{background:#0B57D0;color:#FFFFFF;border:none}
 .cta-sec{background:#FFFFFF;color:#0B57D0;border:1px solid #E0E2E0}
 .auth-row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
-.auth-row input[type="email"]{flex:1;min-width:220px;padding:9px 12px;border:1px solid #E0E2E0;border-radius:8px;font-size:14px;background:#FFFFFF;color:#1F1F1F}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;margin-top:18px}
 .tier{background:#FFFFFF;border:1px solid #E0E2E0;border-radius:12px;padding:16px;display:flex;flex-direction:column;gap:10px}
 .tier-top{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
@@ -97,11 +96,9 @@ footer{margin-top:24px;padding-top:14px;border-top:1px solid #E0E2E0;font-size:1
   </section>
   <section class="auth-bar" aria-label="Self-serve sign-in and checkout">
     <div class="auth-row">
-      <input id="work-email" type="email" value="" placeholder="you@company.com" autocomplete="email" aria-label="Work email">
-      <button id="email-signin-btn" class="cta" type="button">Continue with Work Email</button>
       <div id="google-signin-btn" data-client-id="${escapeAttr(safeClientId)}"></div>
     </div>
-    <div id="auth-status" class="sub" role="status">Sign in with Google or your work email to mint an RFC 8707 Bearer token and start checkout.</div>
+    <div id="auth-status" class="sub" role="status">Sign in with Google to verify your identity, mint an RFC 8707 Bearer token, and start checkout.</div>
     <div id="checkout-link-row" class="sub" hidden></div>
     <pre id="session-out" hidden></pre>
   </section>
@@ -115,7 +112,7 @@ footer{margin-top:24px;padding-top:14px;border-top:1px solid #E0E2E0;font-size:1
 </main>
 <script>
 (function(){
-  var emailEl=document.getElementById("work-email"),statusEl=document.getElementById("auth-status"),outEl=document.getElementById("session-out");
+  var statusEl=document.getElementById("auth-status"),outEl=document.getElementById("session-out");
   var gBtn=document.getElementById("google-signin-btn"),linkRow=document.getElementById("checkout-link-row"),session=null,pollId=0;
   function show(msg,data){statusEl.textContent=msg;if(data!==undefined){outEl.hidden=false;outEl.textContent=JSON.stringify(data,null,2);}}
   function setCheckoutLink(url){
@@ -152,21 +149,11 @@ footer{margin-top:24px;padding-top:14px;border-top:1px solid #E0E2E0;font-size:1
     if(!r.ok)throw new Error(d.error||("HTTP_"+r.status));
     return d;
   }
-  async function signInWithEmail(){
-    var email=(emailEl.value||"").trim();
-    if(!email){emailEl.focus();show("Enter a valid work email first.");return null;}
-    var d=await postJson("/api/v1/auth/session",{email:email});
-    return saveSession(d);
-  }
-  emailEl.addEventListener("input",function(){session=null;stopPoll();setCheckoutLink("");});
-  document.getElementById("email-signin-btn").addEventListener("click",function(){
-    signInWithEmail().catch(function(err){show("Sign-in failed: "+err.message);});
-  });
   document.querySelectorAll(".sub-btn").forEach(function(btn){
     btn.addEventListener("click",async function(){
       try{
-        var activeSession=session||(await signInWithEmail());
-        if(!activeSession)return;
+        if(!session){show("Sign in with Google above before starting subscription checkout.");return;}
+        var activeSession=session;
         var tierId=btn.getAttribute("data-tier"),rail=btn.getAttribute("data-rail");
         var currency=rail==="razorpay"?"INR":"USD";
         var idemp="statute_"+Date.now()+"_"+Math.random().toString(36).slice(2,8);
@@ -185,7 +172,7 @@ footer{margin-top:24px;padding-top:14px;border-top:1px solid #E0E2E0;font-size:1
   else if(qs.get("checkout")==="cancelled"){show("Checkout cancelled before payment capture. No entitlement was changed.");}
   var clientId=gBtn.getAttribute("data-client-id")||"";
   function initGoogle(){
-    if(!clientId||!window.google||!window.google.accounts||!window.google.accounts.id)return;
+    if(!clientId||!window.google||!window.google.accounts||!window.google.accounts.id)return false;
     window.google.accounts.id.initialize({
       client_id:clientId,
       callback:function(resp){
@@ -193,8 +180,9 @@ footer{margin-top:24px;padding-top:14px;border-top:1px solid #E0E2E0;font-size:1
       }
     });
     window.google.accounts.id.renderButton(gBtn,{theme:"outline",size:"medium"});
+    return true;
   }
-  window.addEventListener("load",initGoogle);
+  if(!initGoogle()){window.addEventListener("load",initGoogle);}
 })();
 </script>
 </body>

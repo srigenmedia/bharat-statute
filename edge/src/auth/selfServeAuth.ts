@@ -1,4 +1,5 @@
 import { type LedgerStore, sha256HexWeb } from "../billing/ledgerStore.js";
+import { verifyGoogleOidcToken } from "./googleOidc.js";
 
 export type SelfServeAuthEnv = {
   readonly OAUTH_JWT_SECRET?: string;
@@ -9,13 +10,16 @@ export type SelfServeAuthEnv = {
 export type SelfServeFetchLike = (input: string, init: RequestInit) => Promise<Response>;
 
 const TEXT_ENCODER = new TextEncoder();
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const SESSION_TTL_SEC = 86400;
+const DEFAULT_FETCH: SelfServeFetchLike = (input, init) => fetch(input, init);
 
 function jsonResponse(body: Record<string, unknown>, status: number): Response {
   return new Response(JSON.stringify(body), {
     status,
-    headers: { "content-type": "application/json; charset=utf-8" },
+    headers: {
+      "content-type": "application/json; charset=utf-8",
+      "cache-control": "no-store",
+    },
   });
 }
 
@@ -24,12 +28,6 @@ function toBase64Url(input: string | Uint8Array): string {
   let bin = "";
   for (const b of bytes) bin += String.fromCharCode(b);
   return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-}
-
-function isValidEmail(value: unknown): value is string {
-  if (typeof value !== "string") return false;
-  const trimmed = value.trim();
-  return trimmed.length > 0 && trimmed.length <= 254 && EMAIL_PATTERN.test(trimmed);
 }
 
 async function parseJsonObject(req: Request): Promise<Record<string, unknown> | null> {
@@ -96,55 +94,47 @@ export async function handleSelfServeAuth(
   env: SelfServeAuthEnv,
   ledgerStore: LedgerStore,
   nowIso: string,
-  fetchFn: SelfServeFetchLike = (input, init) => fetch(input, init),
+  fetchFn: SelfServeFetchLike = DEFAULT_FETCH,
 ): Promise<Response> {
-  const secret = env.OAUTH_JWT_SECRET?.trim();
-  if (!secret) {
-    return jsonResponse({ error: "OAUTH_SIGNER_UNBOUND" }, 503);
-  }
   const path = new URL(req.url).pathname;
-  const canonicalResourceUri = env.CANONICAL_RESOURCE_URI ?? "https://statute.srigenmedia.com/mcp";
-  const nowEpochSec = Math.floor(Date.parse(nowIso) / 1000);
+  if (path !== "/api/v1/auth/session" && path !== "/api/v1/auth/google") {
+    return jsonResponse({ error: "NOT_FOUND" }, 404);
+  }
+
   const body = await parseJsonObject(req);
   if (!body) {
     return jsonResponse({ error: "INVALID_JSON" }, 400);
   }
 
-  if (path === "/api/v1/auth/session") {
-    if (!isValidEmail(body.email)) {
-      return jsonResponse({ error: "INVALID_EMAIL" }, 400);
-    }
-    return issueTenantSession(body.email, secret, canonicalResourceUri, ledgerStore, nowEpochSec);
+  const idToken = typeof body.id_token === "string" ? body.id_token.trim() : "";
+  if (path === "/api/v1/auth/session" && !idToken) {
+    return jsonResponse(
+      {
+        error: "EMAIL_AUTH_REQUIRES_VERIFICATION",
+        message: "Sign in with Google to access your workspace.",
+      },
+      403,
+    );
+  }
+  if (!idToken) {
+    return jsonResponse({ error: "MISSING_ID_TOKEN" }, 400);
   }
 
-  if (path === "/api/v1/auth/google") {
-    const idToken = typeof body.id_token === "string" ? body.id_token.trim() : "";
-    if (!idToken) {
-      return jsonResponse({ error: "MISSING_ID_TOKEN" }, 400);
-    }
-    const clientId = env.GOOGLE_CLIENT_ID?.trim();
-    if (!clientId) {
-      return jsonResponse({ error: "GOOGLE_AUTH_UNCONFIGURED" }, 503);
-    }
-    const tokenInfoUrl = `https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(idToken)}`;
-    const verifyRes = await fetchFn(tokenInfoUrl, { method: "GET" });
-    if (!verifyRes.ok) {
-      return jsonResponse({ error: "INVALID_GOOGLE_TOKEN" }, 401);
-    }
-    let info: Record<string, unknown> | null = null;
-    try {
-      const parsed: unknown = await verifyRes.json();
-      if (parsed !== null && typeof parsed === "object" && !Array.isArray(parsed)) {
-        info = parsed as Record<string, unknown>;
-      }
-    } catch {
-      info = null;
-    }
-    if (!info || info.aud !== clientId || info.email_verified !== "true" || !isValidEmail(info.email)) {
-      return jsonResponse({ error: "GOOGLE_TOKEN_UNVERIFIED" }, 401);
-    }
-    return issueTenantSession(info.email, secret, canonicalResourceUri, ledgerStore, nowEpochSec);
+  const secret = env.OAUTH_JWT_SECRET?.trim();
+  if (!secret) {
+    return jsonResponse({ error: "OAUTH_SIGNER_UNBOUND" }, 503);
+  }
+  const clientId = env.GOOGLE_CLIENT_ID?.trim();
+  if (!clientId) {
+    return jsonResponse({ error: "GOOGLE_AUTH_UNCONFIGURED" }, 503);
   }
 
-  return jsonResponse({ error: "NOT_FOUND" }, 404);
+  const canonicalResourceUri = env.CANONICAL_RESOURCE_URI ?? "https://statute.srigenmedia.com/mcp";
+  const nowEpochSec = Math.floor(Date.parse(nowIso) / 1000);
+  const verified = await verifyGoogleOidcToken(idToken, clientId, nowEpochSec, fetchFn);
+  if (!verified.ok) {
+    return jsonResponse({ error: verified.error }, 401);
+  }
+
+  return issueTenantSession(verified.email, secret, canonicalResourceUri, ledgerStore, nowEpochSec);
 }

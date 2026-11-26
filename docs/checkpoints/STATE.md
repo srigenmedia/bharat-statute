@@ -3,33 +3,34 @@
 - **Package**: `com.srigenmedia/bharat-statute`
 - **Canonical URL**: `https://statute.srigenmedia.com`
 - **Rulepack Version**: `2026.11.23-dpdp2025-fema2026`
-- **Current Branch**: `feat/week3-bridge-docker-diagnostic`
+- **Current Branch**: `main`
 
 ## Milestones
 
 - [x] **Week 1 — Statutory Core, Hexagonal MCP Adapter & 9-Fault PR Gate**
   - Hexagonal domain modules (`dpdpObligations`, `breachDeadlines`, `consentNotice`, `exportEdfGst`)
   - Strict MCP catalog (`readOnlyHint: true`), input/zero-PII guard, JSON-RPC 2.0 adapter, injectable transport client
-  - Golden statutory suite (`5` tests) + 9-fault `mcp-pr-gate.spec.ts` (`2` tests) emitting `eval-report.json` (`pass: true`)
   - `npm run typecheck`, `npm run lint` (`0` errors), and `npm test` (`7/7` passed)
 - [x] **Week 2 — Cloudflare Edge Worker, Dual-Rail Billing, OAuth 2.1, 402 Overage & `ui://` MCP Apps**
-  - Worker & D1 migration (`edge/wrangler.toml`, `edge/migrations/0001_statute_billing.sql`)
-  - Frozen server SKU catalog (`skuCatalog.ts`) & SHA-256 `GENESIS_0000` ledger store (`ledgerStore.ts`)
-  - Fail-closed Razorpay HMAC-SHA256 & cert-pinned PayPal webhooks + checkout/entitlement routes
-  - OAuth 2.1 RFC 9728 / RFC 8707 guard (`oauthGuard.ts`), HTTP 402 `SRG-COMPUTE-UNIT-V1` handoff, Surya Sanctum landing & 4 Razorpay policy pages
-  - Interactive `ui://` MCP Apps (`breach-countdown-card`, `consent-edf-validator-card`) wired into `toolCatalog.ts` & `serverAdapter.ts`
-  - Full PR gate (`npm run typecheck`, `npm run lint`, `npm test` across `3` test suites) passing with zero `any` and zero live external network calls
-- [x] **Week 3 — MIT npm Bridge, Official Registry / Glama / Docker Catalog & Public Readiness Diagnostic Scanner**
-  - Canonical `distribution/listing-copy.json` char-capped copy, root `server.json` (`2025-12-11` schema), `distribution/DNS-VERIFICATION.md`, and `glama.json` parity with `/.well-known/glama.json`
-  - Resilient thin MIT stdio-to-HTTP bridge (`packages/bharat-statute-mcp-bridge` / `@srigenmedia/bharat-statute-mcp` with `ERR-01`/`ERR-02`/`ERR-03` + `401`/`402` hints, clean `npm pack --dry-run`)
-  - Non-root `node:22-alpine` Docker MCP Catalog (`docker/mcp-bridge/Dockerfile`, `.dockerignore`, `server-catalog.yaml`)
-  - Public Zero-PII May 2027 DPDP & FEMA EDF Readiness Diagnostic (`GET /diagnostic`, `POST /api/v1/diagnostic/readiness` with `0` D1 writes and `0` DO wake-ups)
-  - Full PR gate (`tsc --noEmit`, `oxlint`, `vitest run` across `4` test suites / `14` tests) passing with `maxLoc <= 218`, `any_type_count: 0`, and `eval-report.json` (`9/9` fault cases pass)
+  - Worker & D1 migration (`edge/wrangler.toml`, `edge/migrations/0001_statute_billing.sql`), frozen SKU catalog, SHA-256 ledger, fail-closed Razorpay/PayPal webhooks, RFC 9728 / RFC 8707 OAuth guard, HTTP 402 handoff
+- [x] **Week 3 — MIT npm Bridge, Official Registry / Glama / Docker Catalog & Public Readiness Diagnostic**
+  - Registry/Glama/Docker manifests, `@srigenmedia/bharat-statute-mcp` stdio bridge, zero-PII `/diagnostic` & `POST /api/v1/diagnostic/readiness`
+- [x] **P0 Security Exception — Lock `/api/v1/auth/session` to Verified Google OIDC Only**
+  - Added cryptographic RS256 Google OIDC JWK verifier (`edge/src/auth/googleOidc.ts`, `https://www.googleapis.com/oauth2/v3/certs` with `Cache-Control` caching, `iss`, `aud`, `exp`, `email_verified === true`)
+  - Locked `POST /api/v1/auth/session` in `edge/src/auth/selfServeAuth.ts` so raw `{ email }` requests fail closed with HTTP `403` (`EMAIL_AUTH_REQUIRES_VERIFICATION`) and mint no JWT
+  - Removed unverified work-email login form from `edge/src/pages/landingPage.ts` so Google Sign-In is the sole active self-serve login path
+  - Verified `npx tsc --noEmit`, `npm run lint` (`0` errors), `npm test` (`5` files / `18` tests passed), `max_touched_file_loc: 206`
+  - Deployed `bharat-statute-edge` (`12e0878e-3aa2-47c4-ba25-1268eff868ce`) to `statute.srigenmedia.com`; verified live `403` on raw email POST, `200` on `GET /` with `Referrer-Policy: strict-origin-when-cross-origin`, Google Sign-In rendered, and `0` console errors
+
+## Sibling Audit (Read-Only, Unmodified)
+
+- `craft_email_bypass_found: true` (`E:\CraftCI\edge\src\selfServeAuth.ts`)
+- `kavach_email_bypass_found: true` (`E:\KavachKYA\edge\src\selfServeAuth.ts`)
 
 ## Safety & Release Flags
 
 - `X402_CRYPTO_ENABLED = "false"`
-- `deploy_executed: false`
+- `deploy_executed: true`
 - `pushed_to_origin: false`
 - `npm_published: false`
 - `registry_published: false`
