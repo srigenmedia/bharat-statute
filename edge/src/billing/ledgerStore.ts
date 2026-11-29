@@ -95,20 +95,20 @@ export function createLedgerStore(db: D1DatabaseLike): LedgerStore {
   return {
     async recordWebhookOnce(provider, eventId, receivedAtUtc, payloadSha256) {
       const res = await db
-        .prepare("INSERT OR IGNORE INTO webhook_events (provider, event_id, received_at_utc, payload_sha256) VALUES (?, ?, ?, ?)")
+        .prepare("INSERT OR IGNORE INTO webhook_events (provider, event_id, received_at_utc, payload_sha256) VALUES (?1, ?2, ?3, ?4)")
         .bind(provider, eventId, receivedAtUtc, payloadSha256)
         .run();
       return (res.meta?.changes ?? 0) > 0;
     },
     async getEntitlement(tenantId) {
       return db
-        .prepare("SELECT tenant_id, tier_id, status, monthly_call_limit, calls_used, period_end_utc, updated_at_utc FROM tenant_entitlements WHERE tenant_id = ?")
+        .prepare("SELECT tenant_id, tier_id, status, monthly_call_limit, calls_used, period_end_utc, updated_at_utc FROM tenant_entitlements WHERE tenant_id = ?1")
         .bind(tenantId)
         .first<TenantEntitlement>();
     },
     async upsertEntitlement(input) {
       const resetClause = input.reset_usage ? ", calls_used=0" : "";
-      const sql = `INSERT INTO tenant_entitlements (tenant_id, tier_id, status, monthly_call_limit, calls_used, period_end_utc, updated_at_utc) VALUES (?, ?, ?, ?, 0, ?, ?) ON CONFLICT(tenant_id) DO UPDATE SET tier_id=excluded.tier_id, status=excluded.status, monthly_call_limit=excluded.monthly_call_limit${resetClause}, period_end_utc=excluded.period_end_utc, updated_at_utc=excluded.updated_at_utc`;
+      const sql = `INSERT INTO tenant_entitlements (tenant_id, tier_id, status, monthly_call_limit, calls_used, period_end_utc, updated_at_utc) VALUES (?1, ?2, ?3, ?4, 0, ?5, ?6) ON CONFLICT(tenant_id) DO UPDATE SET tier_id=excluded.tier_id, status=excluded.status, monthly_call_limit=excluded.monthly_call_limit${resetClause}, period_end_utc=excluded.period_end_utc, updated_at_utc=excluded.updated_at_utc`;
       await db
         .prepare(sql)
         .bind(input.tenant_id, input.tier_id, input.status, input.monthly_call_limit, input.period_end_utc, input.updated_at_utc)
@@ -116,13 +116,13 @@ export function createLedgerStore(db: D1DatabaseLike): LedgerStore {
     },
     async updateEntitlementStatus(tenantId, status, updatedAtUtc) {
       await db
-        .prepare("UPDATE tenant_entitlements SET status = ?, updated_at_utc = ? WHERE tenant_id = ?")
+        .prepare("UPDATE tenant_entitlements SET status = ?1, updated_at_utc = ?2 WHERE tenant_id = ?3")
         .bind(status, updatedAtUtc, tenantId)
         .run();
     },
     async consumeCallQuota(tenantId, nowUtc) {
       const res = await db
-        .prepare("UPDATE tenant_entitlements SET calls_used = calls_used + 1, updated_at_utc = ? WHERE tenant_id = ? AND status = 'active' AND calls_used < monthly_call_limit")
+        .prepare("UPDATE tenant_entitlements SET calls_used = calls_used + 1, updated_at_utc = ?1 WHERE tenant_id = ?2 AND status = 'active' AND calls_used < monthly_call_limit")
         .bind(nowUtc, tenantId)
         .run();
       const entitlement = await this.getEntitlement(tenantId);
@@ -139,7 +139,7 @@ export function createLedgerStore(db: D1DatabaseLike): LedgerStore {
       const receiptHash = await sha256HexWeb(JSON.stringify({ receipt_seq: receiptSeq, ...input, prev_receipt_hash: prevHash }));
       await db
         .prepare(
-          "INSERT INTO billing_ledger (receipt_seq, tenant_id, provider, provider_ref, tier_id, currency, base_minor, tax_minor, total_minor, tax_regime, sac_or_purpose_code, prev_receipt_hash, receipt_hash, created_at_utc) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+          "INSERT INTO billing_ledger (receipt_seq, tenant_id, provider, provider_ref, tier_id, currency, base_minor, tax_minor, total_minor, tax_regime, sac_or_purpose_code, prev_receipt_hash, receipt_hash, created_at_utc) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14)",
         )
         .bind(
           receiptSeq, input.tenant_id, input.provider, input.provider_ref, input.tier_id,
@@ -151,7 +151,7 @@ export function createLedgerStore(db: D1DatabaseLike): LedgerStore {
     },
     async listLedgerEntries(tenantId) {
       const res = await db
-        .prepare("SELECT id, receipt_seq, tenant_id, provider, provider_ref, tier_id, currency, base_minor, tax_minor, total_minor, tax_regime, sac_or_purpose_code, prev_receipt_hash, receipt_hash, created_at_utc FROM billing_ledger WHERE tenant_id = ? ORDER BY receipt_seq ASC")
+        .prepare("SELECT id, receipt_seq, tenant_id, provider, provider_ref, tier_id, currency, base_minor, tax_minor, total_minor, tax_regime, sac_or_purpose_code, prev_receipt_hash, receipt_hash, created_at_utc FROM billing_ledger WHERE tenant_id = ?1 ORDER BY receipt_seq ASC")
         .bind(tenantId)
         .all<BillingLedgerRow>();
       return res.results;

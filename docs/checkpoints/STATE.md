@@ -22,6 +22,10 @@
   - Verified `npx tsc --noEmit`, `npm run lint` (`0` errors), `npm test` (`5` files / `18` tests passed), `max_touched_file_loc: 206`
   - Deployed `bharat-statute-edge` (`12e0878e-3aa2-47c4-ba25-1268eff868ce`) to `statute.srigenmedia.com`; verified live `403` on raw email POST, `200` on `GET /` with `Referrer-Policy: strict-origin-when-cross-origin`, Google Sign-In rendered, and `0` console errors
 
+- [x] **Distribution & Gate B Alignment (`2026-11-29`)**
+  - Converted `edge/src/billing/ledgerStore.ts` to explicit positional D1 bindings (`?1, ?2, ...`)
+  - Verified live npm `@srigenmedia/bharat-statute-mcp@0.1.0`, Official MCP Registry `com.srigenmedia/bharat-statute` (`0.1.0`), and live edge endpoints (`statute.srigenmedia.com`)
+
 ## Sibling Audit (Read-Only, Unmodified)
 
 - `craft_email_bypass_found: true` (`E:\CraftCI\edge\src\selfServeAuth.ts`)
@@ -31,6 +35,6 @@
 
 - `X402_CRYPTO_ENABLED = "false"`
 - `deploy_executed: true`
-- `pushed_to_origin: false`
-- `npm_published: false`
-- `registry_published: false`
+- `pushed_to_origin: true`
+- `npm_published: true`
+- `registry_published: true`
