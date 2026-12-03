@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 
-export const RULEPACK_VERSION = "2026.11.23-dpdp2025-fema2026";
+export const RULEPACK_VERSION = "2026.12.03-dpdp2025-so5458e-fema2026";
 export const ADVISORY_DISCLAIMER =
   "Deterministic statutory engineering oracle — not formal legal counsel";
 
@@ -34,6 +34,7 @@ export type DpdpEntityRole =
   | "data_processor";
 export type DpdpProcessingScope = "india_domestic" | "foreign_extraterritorial";
 export type DpdpDataVolumeTier = "startup" | "midmarket" | "enterprise";
+export type DpdpEnforcementPhase = "ACTIVE_TODAY" | "EFFECTIVE_2026_11_13" | "EFFECTIVE_2027_05_13";
 
 export type DpdpObligationsInput = {
   readonly entity_role: DpdpEntityRole;
@@ -42,6 +43,7 @@ export type DpdpObligationsInput = {
   readonly processes_children_data: boolean;
   readonly processes_person_with_disability: boolean;
   readonly data_volume_tier: DpdpDataVolumeTier;
+  readonly is_cloud_vps_vpn_dc_vasp?: boolean;
 };
 
 export type DpdpObligationItem = {
@@ -49,6 +51,7 @@ export type DpdpObligationItem = {
   readonly title: string;
   readonly section_or_rule: string;
   readonly mandatory: boolean;
+  readonly enforcement_phase: DpdpEnforcementPhase;
   readonly summary: string;
 };
 
@@ -58,6 +61,7 @@ export type DpdpPenaltyCeiling = {
   readonly max_inr_crore: number;
   readonly ceiling_label: string;
   readonly applicable_to_role: boolean;
+  readonly enforcement_phase: DpdpEnforcementPhase;
 };
 
 export type DpdpAnchorMilestone = {
@@ -77,21 +81,50 @@ export type DpdpObligationsResult = {
   readonly retention_days_minimum: number;
   readonly verifiable_guardian_consent_required: boolean;
   readonly sdf_dpia_audit_triggered: boolean;
+  readonly interim_governing_regime: {
+    readonly active_today: string;
+    readonly section_43a_spdi_active: boolean;
+    readonly section_44_2_omission_date: string;
+    readonly sc_dnpa_stay_granted: false;
+  };
+  readonly consent_manager_guidance: {
+    readonly cm_registration_required: boolean;
+    readonly cm_integration_mandatory: false;
+    readonly fiduciary_burden_of_proof_section: string;
+    readonly dpbi_cm_requirements: string;
+    readonly rbi_aa_overlap_note: string;
+  };
+  readonly log_retention_stack: {
+    readonly cert_in_ict_logs_days: 180;
+    readonly cert_in_india_residency_required: true;
+    readonly cert_in_ntp_sync_servers: readonly string[];
+    readonly cert_in_subscriber_kyc_retention_years: 0 | 5;
+    readonly dpdp_processing_logs_days: 365;
+    readonly cert_in_max_penalty_inr_crore: 1;
+    readonly cert_in_penalty_statutory_ref: string;
+    readonly reconciliation_guidance: string;
+  };
   readonly anchor_milestones: readonly DpdpAnchorMilestone[];
   readonly obligations: readonly DpdpObligationItem[];
   readonly penalty_ceilings: readonly DpdpPenaltyCeiling[];
 };
+
+export type SectoralRegulator = "RBI" | "SEBI" | "IRDAI";
 
 export type BreachDeadlinesInput = {
   readonly incident_discovered_iso_utc: string;
   readonly involves_personal_data: boolean;
   readonly cert_in_reportable_category: boolean;
   readonly affected_principals_in_india: boolean;
+  readonly sectoral_regulators?: readonly SectoralRegulator[];
+  readonly client_sla_hours?: number;
 };
 
 export type BreachChannelDeadline = {
-  readonly authority: "CERT-In" | "DPBI" | "DATA_PRINCIPALS";
+  readonly authority: "CERT-In" | "DPBI" | "DATA_PRINCIPALS" | SectoralRegulator | "CLIENT_SLA";
   readonly applicable: boolean;
+  readonly enforcement_status: "ACTIVE_TODAY" | "EFFECTIVE_2027_05_13_PREP_MODE";
+  readonly reporting_channel: string;
   readonly urgency_code: string;
   readonly window_hours: number | null;
   readonly deadline_utc: string | null;
@@ -103,10 +136,16 @@ export type BreachDeadlinesResult = {
   readonly discovered_utc: string;
   readonly discovered_ist: string;
   readonly cert_in_to_dpbi_gap_hours: 66;
+  readonly clock_start_rule: string;
+  readonly cert_in_annexure_i_categories_count: 20;
+  readonly cert_in_max_penalty_inr_crore: 1;
+  readonly parallel_filing_required: boolean;
   readonly cert_in_deadline: BreachChannelDeadline;
   readonly dpbi_initial_intimation: BreachChannelDeadline;
   readonly dpbi_detailed_report: BreachChannelDeadline;
   readonly data_principals_notice: BreachChannelDeadline;
+  readonly sectoral_and_sla_deadlines: readonly BreachChannelDeadline[];
+  readonly earliest_binding_deadline: BreachChannelDeadline | null;
   readonly required_statutory_payload: readonly string[];
 };
 
@@ -120,6 +159,8 @@ export type ConsentNoticeInput = {
   readonly targets_under_18: boolean;
   readonly verifiable_parental_consent_flow: boolean;
   readonly bundled_with_unrelated_terms: boolean;
+  readonly targets_person_with_disability?: boolean;
+  readonly verifiable_lawful_guardian_consent_flow?: boolean;
 };
 
 export type ConsentViolation = {
@@ -145,6 +186,14 @@ export type ExportServiceType =
   | "api_compute_pack"
   | "consulting";
 export type ExportCurrency = "INR" | "USD" | "EUR" | "GBP";
+export type ExporterEntityType = "non_individual" | "resident_individual";
+export type EdfDeemedFiledStatus =
+  | "NOT_APPLICABLE_DOMESTIC"
+  | "PRE_EDF_REGIME"
+  | "DEEMED_FILED_RESIDENT_INDIVIDUAL"
+  | "DEEMED_FILED_UNDER_10_LAKH"
+  | "FORMAL_EDF_REQUIRED_30D_MONTH_END"
+  | "SUPPLY_INR_EQUIVALENT_TO_CHECK_10_LAKH_THRESHOLD";
 
 export type ExportEdfGstInput = {
   readonly supplier_country: "IN";
@@ -155,6 +204,8 @@ export type ExportEdfGstInput = {
   readonly has_active_gst_lut_rfd11: boolean;
   readonly invoice_date_iso_utc: string;
   readonly sac_code?: string;
+  readonly exporter_entity_type?: ExporterEntityType;
+  readonly inr_equivalent_minor?: number;
 };
 
 export type ExportEdfGstResult = {
@@ -170,6 +221,8 @@ export type ExportEdfGstResult = {
   readonly sac_code: string;
   readonly softex_retired: boolean;
   readonly export_filing_form: "NONE_DOMESTIC" | "EDF" | "SOFTEX_OR_PRE_EDF";
+  readonly edf_deemed_filed_status: EdfDeemedFiledStatus;
+  readonly edf_filing_deadline_note: string;
   readonly purpose_code: "P0807" | "P0802" | null;
   readonly bank_ad_fira_checklist: readonly string[];
 };

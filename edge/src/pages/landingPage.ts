@@ -31,7 +31,7 @@ export function renderLandingPageHtml(googleClientId = ""): string {
       </div>
       <div class="tier-actions">
         <button class="cta sub-btn" type="button" data-tier="${sku.tier_id}" data-rail="razorpay">Subscribe — Razorpay (INR)</button>
-        <button class="cta-sec sub-btn" type="button" data-tier="${sku.tier_id}" data-rail="paypal">Subscribe — PayPal (USD)</button>
+        <button class="cta-sec sub-btn" type="button" data-tier="${sku.tier_id}" data-rail="paypal">Subscribe — PayPal (USD)</button>${sku.tier_id === "pilot_30d" ? '\n        <a class="cta-sec" href="mailto:srikant@srigenmedia.com?subject=BharatStatute%2030-Day%20Pilot%20Pro-Forma%20GST%20Invoice">Request Pro-Forma GST Invoice (PO / NEFT — 100% Credited)</a>' : ""}
       </div>
     </article>`;
   }).join("\n");
@@ -77,6 +77,8 @@ footer{margin-top:24px;padding-top:14px;border-top:1px solid #E0E2E0;font-size:1
     <a class="brand" href="/">BharatStatute — SriGenMedia</a>
     <nav class="links" aria-label="Legal and policy links">
       <a href="#pricing">Pricing</a>
+      <a href="/faq">FAQ (44Q)</a>
+      <a href="/trust">Trust</a>
       <a href="/terms">Terms</a>
       <a href="/privacy">Privacy</a>
       <a href="/refund">Refund</a>

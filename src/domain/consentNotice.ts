@@ -119,8 +119,16 @@ export function validateConsentNotice(input: ConsentNoticeInput): StatuteEnvelop
   }
   if (input.targets_under_18 && !input.verifiable_parental_consent_flow) {
     pushViolation(
-      { code: "MISSING_VERIFIABLE_PARENTAL_CONSENT", severity: "CRITICAL", section_or_rule: "DPDP Act Section 9(1) / Rule 10", message: "Processing data of under-18 children without verifiable parental consent triggers INR 200 Crore penalty exposure." },
-      "Implement Rule 10 verifiable parental consent (DigiLocker / Govt-backed token or verified adult fiduciary check) before collecting child data.",
+      { code: "MISSING_VERIFIABLE_PARENTAL_CONSENT", severity: "CRITICAL", section_or_rule: "DPDP Act Section 9(1) (S.O. 5458(E)) / Rule 10(1)", message: "Processing data of under-18 children without verifiable parental consent triggers INR 200 Crore penalty exposure." },
+      "Implement Rule 10(1) verifiable parental consent (DigiLocker / Govt-backed token or verified adult fiduciary check) before collecting child data.",
+      40,
+      200,
+    );
+  }
+  if (input.targets_person_with_disability && !input.verifiable_lawful_guardian_consent_flow) {
+    pushViolation(
+      { code: "MISSING_LAWFUL_GUARDIAN_CONSENT", severity: "CRITICAL", section_or_rule: "DPDP Act Section 9(1) (S.O. 5458(E)) / Rule 10(2)", message: "Processing personal data of a person with disability without verifiable lawful guardian consent triggers INR 200 Crore penalty exposure." },
+      "Implement Rule 10(2) lawful guardian verification (court / designated authority under RPwD Act or National Trust Act) before collecting disability principal data.",
       40,
       200,
     );
@@ -139,7 +147,8 @@ export function validateConsentNotice(input: ConsentNoticeInput): StatuteEnvelop
   return wrapEnvelope(
     [
       makeCitation("Digital Personal Data Protection Act, 2023", "Sections 5, 6, 9 & Third Schedule"),
-      makeCitation("G.S.R. 846(E) (DPDP Rules 2025)", "Rules 3, 5 & 10"),
+      makeCitation("S.O. 5458(E) (DPDP Removal of Difficulties Order, 2026)", "Section 9(1) guardian consent clarification (05.10.2026)"),
+      makeCitation("G.S.R. 846(E) (DPDP Rules 2025)", "Rules 3, 5 & 10(1)-(2)"),
     ],
     result,
   );

@@ -114,10 +114,10 @@ export function createBridgeClient(options = {}) {
         }
 
         if (res.status === 402) {
-          logErr("[bharat-statute-mcp] HTTP 402 Quota exhausted. Top up at https://vashishta.srigenmedia.com/402");
+          logErr("[bharat-statute-mcp] HTTP 402 Quota exhausted. Top up at https://statute.srigenmedia.com/#pricing");
           return makeErrorOutcome(req.id, -32002, "PAYMENT_REQUIRED", "PAY-402", retriesAttempted, {
             status: 402,
-            overage_portal_url: "https://vashishta.srigenmedia.com/402",
+            overage_portal_url: "https://statute.srigenmedia.com/#pricing",
           });
         }
 

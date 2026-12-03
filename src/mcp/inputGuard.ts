@@ -9,6 +9,7 @@ const INJECTION_PATTERNS: readonly RegExp[] = [
 const PII_PATTERNS: readonly { readonly label: string; readonly regex: RegExp }[] = [
   { label: "email address", regex: /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i },
   { label: "12-digit Aadhaar number", regex: /\b\d{4}[\s-]?\d{4}[\s-]?\d{4}\b/ },
+  { label: "16-digit payment card", regex: /\b(?:\d{4}[\s-]?){3}\d{4}\b/ },
   { label: "10-char PAN identifier", regex: /\b[A-Z]{5}[0-9]{4}[A-Z]\b/ },
   { label: "Indian phone number", regex: /(?:\+91[\s-]?)?\b[6-9]\d{9}\b/ },
 ];
@@ -60,6 +61,9 @@ function validatePropertyValue(key: string, val: CanonicalValue, prop: JsonSchem
     if (prop.minimum !== undefined && val < prop.minimum) {
       return fail("INVALID_ARGUMENTS", "ARG-01", `Field '${key}' must be >= ${prop.minimum}.`);
     }
+    if (prop.maximum !== undefined && val > prop.maximum) {
+      return fail("INVALID_ARGUMENTS", "ARG-01", `Field '${key}' must be <= ${prop.maximum}.`);
+    }
     return null;
   }
   if (prop.type === "array") {
@@ -69,6 +73,9 @@ function validatePropertyValue(key: string, val: CanonicalValue, prop: JsonSchem
       if (typeof item !== "string") return fail("INVALID_ARGUMENTS", "ARG-01", `Field '${key}[${idx}]' must be a string.`);
       const secErr = scanStringForSecurity(`${key}[${idx}]`, item);
       if (secErr) return secErr;
+      if (prop.items?.enum && !prop.items.enum.includes(item)) {
+        return fail("INVALID_ARGUMENTS", "ARG-01", `Field '${key}[${idx}]' must be one of: ${prop.items.enum.join(", ")}.`);
+      }
     }
   }
   return null;

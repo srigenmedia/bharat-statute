@@ -8,9 +8,10 @@ export type JsonSchemaProperty = {
   readonly type: "string" | "boolean" | "integer" | "array";
   readonly description: string;
   readonly enum?: readonly string[];
-  readonly items?: { readonly type: "string" };
+  readonly items?: { readonly type: "string"; readonly enum?: readonly string[] };
   readonly pattern?: string;
   readonly minimum?: number;
+  readonly maximum?: number;
 };
 
 export type ToolInputSchema = {
@@ -70,6 +71,7 @@ export const TOOL_CATALOG: readonly ToolDefinition[] = [
         processes_children_data: { type: "boolean", description: "Whether personal data of individuals under 18 is processed." },
         processes_person_with_disability: { type: "boolean", description: "Whether personal data of persons with disability is processed." },
         data_volume_tier: { type: "string", description: "Operational volume tier for SDF readiness assessment.", enum: ["startup", "midmarket", "enterprise"] },
+        is_cloud_vps_vpn_dc_vasp: { type: "boolean", description: "Optional: Cloud/VPS/VPN/Data Centre/VASP subject to 5-year CERT-In KYC retention." },
       },
     },
   },
@@ -94,6 +96,8 @@ export const TOOL_CATALOG: readonly ToolDefinition[] = [
         involves_personal_data: { type: "boolean", description: "Whether the incident involves personal data." },
         cert_in_reportable_category: { type: "boolean", description: "Whether the incident falls under CERT-In 2022 Annexure-I." },
         affected_principals_in_india: { type: "boolean", description: "Whether affected Data Principals are located in India." },
+        sectoral_regulators: { type: "array", description: "Optional Indian sectoral regulators (RBI, SEBI, IRDAI).", items: { type: "string", enum: ["RBI", "SEBI", "IRDAI"] } },
+        client_sla_hours: { type: "integer", description: "Optional contractual client breach notification SLA (1-720h).", minimum: 1, maximum: 720 },
       },
     },
   },
@@ -128,6 +132,8 @@ export const TOOL_CATALOG: readonly ToolDefinition[] = [
         targets_under_18: { type: "boolean", description: "Whether the service targets or processes data of minors under 18." },
         verifiable_parental_consent_flow: { type: "boolean", description: "Whether Rule 10 verifiable parental consent flow is enforced." },
         bundled_with_unrelated_terms: { type: "boolean", description: "Whether consent notice is bundled inside unrelated terms." },
+        targets_person_with_disability: { type: "boolean", description: "Optional: whether data of a person with disability is processed (Rule 10(2))." },
+        verifiable_lawful_guardian_consent_flow: { type: "boolean", description: "Optional: whether verifiable lawful guardian consent flow is enforced." },
       },
     },
   },
@@ -159,6 +165,8 @@ export const TOOL_CATALOG: readonly ToolDefinition[] = [
         has_active_gst_lut_rfd11: { type: "boolean", description: "Whether supplier holds an active Form GST RFD-11 LUT." },
         invoice_date_iso_utc: { type: "string", description: "Invoice date in ISO 8601 UTC." },
         sac_code: { type: "string", description: "Optional GST Service Accounting Code (defaults to 998315).", pattern: "^\\d{6}$" },
+        exporter_entity_type: { type: "string", description: "Optional exporter type for FEMA 23(R)/(2)/2026-RB INR 10L deemed-EDF rule.", enum: ["non_individual", "resident_individual"] },
+        inr_equivalent_minor: { type: "integer", description: "Optional INR equivalent in paise to verify the INR 10 lakh EDF threshold.", minimum: 1 },
       },
     },
   },

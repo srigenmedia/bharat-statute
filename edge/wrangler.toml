@@ -12,5 +12,8 @@ migrations_dir = "migrations"
 [vars]
 X402_CRYPTO_ENABLED = "false"
 CANONICAL_RESOURCE_URI = "https://statute.srigenmedia.com/mcp"
-OVERAGE_402_PORTAL_URL = "https://vashishta.srigenmedia.com/402"
+OVERAGE_402_PORTAL_URL = "https://statute.srigenmedia.com/#pricing"
 GOOGLE_CLIENT_ID = "881404917699-1ebhr621t0068i9uqj19tdd0g935936s.apps.googleusercontent.com"
+
+[observability]
+enabled = true

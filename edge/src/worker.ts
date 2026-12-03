@@ -14,7 +14,9 @@ import { createLedgerStore, type D1DatabaseLike, hashTenantRef } from "./billing
 import { handlePayPalWebhook, type PayPalFetchLike } from "./billing/paypalWebhook.js";
 import { handleRazorpayWebhook } from "./billing/razorpayWebhook.js";
 import { handleDiagnosticReadiness } from "./diagnostic/readinessScanner.js";
+import { handleDiagnosticBenchmark } from "./diagnostic/urlBenchmark.js";
 import { renderDiagnosticPageHtml } from "./pages/diagnosticPage.js";
+import { renderFaqOrTrustPage } from "./pages/faqTrustPages.js";
 import { renderLandingPageHtml } from "./pages/landingPage.js";
 import { renderPolicyPage } from "./pages/policyPages.js";
 
@@ -45,6 +47,11 @@ const PUBLIC_AUTH_CONTEXT: AuthContext = { subject_id: "public-discovery", tenan
 
 function withSecurityHeaders(response: Response): Response {
   const headers = new Headers(response.headers);
+  const ct = (headers.get("content-type") ?? "").toLowerCase();
+  const csp = ct.includes("text/html")
+    ? "default-src 'self'; script-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/client https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; frame-src https://accounts.google.com/gsi/; connect-src 'self' https://accounts.google.com/gsi/ https://cloudflareinsights.com; img-src 'self' data:; frame-ancestors 'none'; base-uri 'self'"
+    : "default-src 'none'; frame-ancestors 'none'";
+  headers.set("content-security-policy", csp);
   headers.set("x-content-type-options", "nosniff");
   headers.set("referrer-policy", "no-referrer");
   headers.set("x-frame-options", "DENY");
@@ -69,7 +76,7 @@ async function routeRequest(request: Request, env: WorkerEnv, deps: WorkerDeps):
   const nowIso = deps.nowIsoUtc ? deps.nowIsoUtc() : new Date().toISOString();
   const nowEpochSec = Math.floor(Date.parse(nowIso) / 1000);
   const canonicalResourceUri = env.CANONICAL_RESOURCE_URI ?? "https://statute.srigenmedia.com/mcp";
-  const overagePortalUrl = env.OVERAGE_402_PORTAL_URL ?? "https://vashishta.srigenmedia.com/402";
+  const overagePortalUrl = env.OVERAGE_402_PORTAL_URL ?? "https://statute.srigenmedia.com/#pricing";
   const verifier = deps.tokenVerifier ?? createHs256JwtVerifier(env.OAUTH_JWT_SECRET);
   const ledgerStore = createLedgerStore(env.STATUTE_DB);
 
@@ -99,12 +106,17 @@ async function routeRequest(request: Request, env: WorkerEnv, deps: WorkerDeps):
     return new Response(renderDiagnosticPageHtml(), { status: 200, headers: { "content-type": "text/html; charset=utf-8" } });
   }
   if (method === "POST" && path === "/api/v1/diagnostic/readiness") {
-    return handleDiagnosticReadiness(request);
+    return handleDiagnosticReadiness(request, nowIso);
+  }
+  if (method === "POST" && path === "/api/v1/diagnostic/benchmark") {
+    return handleDiagnosticBenchmark(request, nowIso, deps.fetchFn);
   }
   if (method === "POST" && (path === "/api/v1/auth/session" || path === "/api/v1/auth/google")) {
     return handleSelfServeAuth(request, env, ledgerStore, nowIso, deps.fetchFn);
   }
   if (method === "GET") {
+    const faqOrTrustRes = renderFaqOrTrustPage(path);
+    if (faqOrTrustRes) return faqOrTrustRes;
     const policyRes = renderPolicyPage(path);
     if (policyRes) return policyRes;
   }

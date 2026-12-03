@@ -85,7 +85,7 @@ const BREACH_HTML = buildMcpAppShell(
     <div class="lbl">Rule 7(2) Statutory Payload Checklist</div>
     <ul id="r7-list"><li>Nature, extent &amp; timing of breach</li><li>Likely impact on Data Principals</li><li>Mitigation &amp; remedial measures</li></ul>
   </div>
-  <div class="foot num">Rulepack: <span id="rp-ver">2026.11.23-dpdp2025-fema2026</span> | SHA-256: <span id="det-sha">awaiting tool-result</span></div>
+  <div class="foot num">Rulepack: <span id="rp-ver">2026.12.03-dpdp2025-so5458e-fema2026</span> | SHA-256: <span id="det-sha">awaiting tool-result</span></div>
 </section>`,
   `window.__renderStatute=function(r,setText){
     setText("gap-badge",(r.cert_in_to_dpbi_gap_hours||66)+"h gap");
@@ -115,7 +115,7 @@ const CONSENT_EDF_HTML = buildMcpAppShell(
     <div class="box"><div class="lbl">FEMA 23(R)/2026-RB EDF</div><div class="val num" id="edf-form">—</div><div class="num" id="purpose-code">—</div></div>
     <div class="box"><div class="lbl">Receipt Totals (Minor)</div><div class="val num" id="tot-minor">—</div><div class="num" id="tax-minor">—</div></div>
   </div>
-  <div class="foot num">Rulepack: <span id="rp-ver">2026.11.23-dpdp2025-fema2026</span> | determination_sha256: <span id="det-sha">awaiting tool-result</span></div>
+  <div class="foot num">Rulepack: <span id="rp-ver">2026.12.03-dpdp2025-so5458e-fema2026</span> | determination_sha256: <span id="det-sha">awaiting tool-result</span></div>
 </section>`,
   `window.__renderStatute=function(r,setText){
     if(typeof r.score_0_100==="number"){

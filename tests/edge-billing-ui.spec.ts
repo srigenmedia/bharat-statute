@@ -11,7 +11,7 @@ const CANONICAL_RESOURCE = "https://statute.srigenmedia.com/mcp";
 function makeEnv(db = createMockD1Database(), overrides: Partial<WorkerEnv> = {}): WorkerEnv {
   return {
     STATUTE_DB: db, X402_CRYPTO_ENABLED: "false", CANONICAL_RESOURCE_URI: CANONICAL_RESOURCE,
-    OVERAGE_402_PORTAL_URL: "https://vashishta.srigenmedia.com/402", OAUTH_JWT_SECRET: JWT_SECRET,
+    OVERAGE_402_PORTAL_URL: "https://statute.srigenmedia.com/#pricing", OAUTH_JWT_SECRET: JWT_SECRET,
     RAZORPAY_KEY_ID: "rzp_test_key", RAZORPAY_KEY_SECRET: "rzp_test_secret",
     RAZORPAY_WEBHOOK_SECRET: RZP_SECRET, PAYPAL_WEBHOOK_ID: "WH-TEST-123", PAYPAL_CLIENT_ID: "pp-client-test",
     PAYPAL_CLIENT_SECRET: "pp-secret-test", ...overrides,
@@ -88,7 +88,7 @@ describe("BharatStatute Week 2 Edge Billing, OAuth 2.1, 402 & ui:// MCP Apps", (
     expect(unpaidCall.headers.get("payment-required")).toContain("SRG-COMPUTE-UNIT-V1");
     const unpaidBody = (await unpaidCall.json()) as { compute_unit_sku: string; overage_portal_url: string };
     expect(unpaidBody.compute_unit_sku).toBe("SRG-COMPUTE-UNIT-V1");
-    expect(unpaidBody.overage_portal_url).toBe("https://vashishta.srigenmedia.com/402");
+    expect(unpaidBody.overage_portal_url).toBe("https://statute.srigenmedia.com/#pricing");
   });
 
   it("rejects checkout price/plan tampering, fails closed on missing secrets or 502, and creates hosted Razorpay/PayPal URLs", async () => {

@@ -15,7 +15,7 @@ function makeEnv(db = createMockD1Database(), overrides: Partial<WorkerEnv> = {}
     STATUTE_DB: db,
     X402_CRYPTO_ENABLED: "false",
     CANONICAL_RESOURCE_URI: CANONICAL_RESOURCE,
-    OVERAGE_402_PORTAL_URL: "https://vashishta.srigenmedia.com/402",
+    OVERAGE_402_PORTAL_URL: "https://statute.srigenmedia.com/#pricing",
     OAUTH_JWT_SECRET: JWT_SECRET,
     GOOGLE_CLIENT_ID,
     ...overrides,

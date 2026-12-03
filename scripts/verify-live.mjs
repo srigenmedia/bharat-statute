@@ -4,7 +4,6 @@ const JSON_HDR = { "content-type": "application/json" };
 const DIAG_PAYLOAD = {
   entity_role: "data_fiduciary",
   processing_scope: "india_domestic",
-  as_of_iso_utc: "2026-11-29T00:00:00Z",
   processes_children_data: false,
   processes_person_with_disability: false,
   data_volume_tier: "startup",
@@ -21,6 +20,10 @@ const DIAG_PAYLOAD = {
     has_72h_dpbi_rule7_playbook: false,
     has_365d_rule6_8_log_retention: true,
   },
+  export_lut_check: {
+    include_export: true,
+    has_active_gst_lut_rfd11: false,
+  },
 };
 
 const PROBES = [
@@ -32,7 +35,52 @@ const PROBES = [
     headers: JSON_HDR,
     body: JSON.stringify(DIAG_PAYLOAD),
     expect: [200],
-    check: (d) => typeof d?.readiness_score_0_100 === "number",
+    check: (d) =>
+      d?.preview_locked === true &&
+      d?.audit_proof_locked === true &&
+      d?.determination_sha256 === undefined &&
+      typeof d?.readiness_score_0_100 === "number",
+  },
+  {
+    name: "diagnostic_legacy_export_rejected",
+    path: "/api/v1/diagnostic/readiness",
+    method: "POST",
+    headers: JSON_HDR,
+    body: JSON.stringify({
+      ...DIAG_PAYLOAD,
+      export_invoice_scenario: {
+        customer_country_iso2: "US",
+        service_type: "saas_subscription",
+        currency: "USD",
+        amount_minor: 17900,
+        has_active_gst_lut_rfd11: false,
+        invoice_date_iso_utc: "2026-12-01",
+      },
+    }),
+    expect: [400],
+  },
+  {
+    name: "benchmark_ssrf_blocked",
+    path: "/api/v1/diagnostic/benchmark",
+    method: "POST",
+    headers: JSON_HDR,
+    body: JSON.stringify({ policy_url: "https://169.254.169.254/latest/meta-data/" }),
+    expect: [400],
+  },
+  {
+    name: "benchmark_live_policy",
+    path: "/api/v1/diagnostic/benchmark",
+    method: "POST",
+    headers: JSON_HDR,
+    body: JSON.stringify({ policy_url: "https://www.zoho.com/privacy.html" }),
+    expect: [200],
+    check: (d) =>
+      d?.preview_locked === true &&
+      d?.audit_proof_locked === true &&
+      d?.determination_sha256 === undefined &&
+      d?.cohort_benchmark?.sample_size === 19 &&
+      Array.isArray(d?.controls) &&
+      d.controls.length === 10,
   },
   {
     name: "raw_email_blocked",
@@ -50,6 +98,34 @@ const PROBES = [
     body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "statute_lookup", arguments: {} } }),
     expect: [401],
   },
+  {
+    name: "faq_live_and_clean",
+    path: "/faq",
+    method: "GET",
+    expect: [200],
+    checkText: (text, res) =>
+      Boolean(res.headers.get("content-security-policy")) &&
+      !text.toLowerCase().includes("vashishta") &&
+      text.includes("CIAD-2026-0062") &&
+      text.includes("S.O. 5458(E)"),
+  },
+  {
+    name: "trust_live_and_clean",
+    path: "/trust",
+    method: "GET",
+    expect: [200],
+    checkText: (text, res) =>
+      Boolean(res.headers.get("content-security-policy")) &&
+      !text.toLowerCase().includes("vashishta") &&
+      text.includes("APAC"),
+  },
+  {
+    name: "terms_brand_leak_fixed",
+    path: "/terms",
+    method: "GET",
+    expect: [200],
+    checkText: (text) => !text.toLowerCase().includes("vashishta") && text.includes("statute.srigenmedia.com/#pricing"),
+  },
 ];
 
 const results = [];
@@ -64,7 +140,10 @@ for (const p of PROBES) {
   const text = await res.text();
   let json = null;
   try { json = JSON.parse(text); } catch { /* non-JSON body */ }
-  const pass = p.expect.includes(res.status) && (!p.check || Boolean(p.check(json)));
+  const pass =
+    p.expect.includes(res.status) &&
+    (!p.check || Boolean(p.check(json))) &&
+    (!p.checkText || Boolean(p.checkText(text, res)));
   if (!pass) ok = false;
   results.push({ name: p.name, status: res.status, pass });
 }

@@ -26,7 +26,7 @@
 | Boundary | Enforcement | Verified Behavior |
 |---|---|---|
 | Auth (`POST /api/v1/auth/session`) | Verified Google OIDC RS256 `idToken` only; raw email rejected | HTTP `403` (`EMAIL_AUTH_REQUIRES_VERIFICATION`) |
-| MCP Execution (`POST /mcp`) | HMAC-SHA256 Bearer required (`tools/call`); discovery public | HTTP `401` unauth; `402` overage (`vashishta.srigenmedia.com/402`) |
+| MCP Execution (`POST /mcp`) | HMAC-SHA256 Bearer required (`tools/call`); discovery public | HTTP `401` unauth; `402` overage (`statute.srigenmedia.com/#pricing`) |
 | Billing & Webhooks | Razorpay HMAC SHA-256 + PayPal API cert verification + D1 replay lock | HTTP `401` forged webhook; `200` idempotent replay |
 | D1 Ledger Store (`ledgerStore.ts`) | Explicit positional `?1..?14` SQL bindings | Zero unbound/interpolated SQL |
 

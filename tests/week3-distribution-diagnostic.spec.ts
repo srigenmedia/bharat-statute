@@ -4,6 +4,7 @@ import http from "node:http";
 import { resolve } from "node:path";
 import process from "node:process";
 import { describe, expect, it } from "vitest";
+import { resetDiagnosticRateLimitForTest } from "../edge/src/diagnostic/readinessScanner.js";
 import { createWorkerHandler, type WorkerEnv } from "../edge/src/worker.js";
 import { createBridgeClient } from "../packages/bharat-statute-mcp-bridge/lib/transport.mjs";
 import { createMockD1Database, signTestJwtHs256 } from "./helpers/mockD1.js";
@@ -15,7 +16,7 @@ const CANONICAL_RESOURCE = "https://statute.srigenmedia.com/mcp";
 function makeEnv(db = createMockD1Database()): WorkerEnv {
   return {
     STATUTE_DB: db, X402_CRYPTO_ENABLED: "false", CANONICAL_RESOURCE_URI: CANONICAL_RESOURCE,
-    OVERAGE_402_PORTAL_URL: "https://vashishta.srigenmedia.com/402", OAUTH_JWT_SECRET: JWT_SECRET,
+    OVERAGE_402_PORTAL_URL: "https://statute.srigenmedia.com/#pricing", OAUTH_JWT_SECRET: JWT_SECRET,
     RAZORPAY_WEBHOOK_SECRET: "rzp-sec", PAYPAL_WEBHOOK_ID: "WH-1", PAYPAL_CLIENT_ID: "pp-id", PAYPAL_CLIENT_SECRET: "pp-sec",
   };
 }
@@ -97,7 +98,7 @@ describe("BharatStatute Week 3 Distribution, Bridge & Diagnostic Scanner", () =>
     const c401 = createBridgeClient({ apiKey: secret, logErr: (l) => errLogs.push(l), fetchFn: async () => ({ status: 401, headers: { get: () => null }, text: async () => "" }) });
     expect((await c401.sendJsonRpc({ jsonrpc: "2.0", id: 5, method: "tools/call" })).response?.error?.data?.action_url).toBe("https://statute.srigenmedia.com");
     const c402 = createBridgeClient({ apiKey: secret, logErr: (l) => errLogs.push(l), fetchFn: async () => ({ status: 402, headers: { get: () => null }, text: async () => "" }) });
-    expect((await c402.sendJsonRpc({ jsonrpc: "2.0", id: 6, method: "tools/call" })).response?.error?.data?.overage_portal_url).toBe("https://vashishta.srigenmedia.com/402");
+    expect((await c402.sendJsonRpc({ jsonrpc: "2.0", id: 6, method: "tools/call" })).response?.error?.data?.overage_portal_url).toBe("https://statute.srigenmedia.com/#pricing");
     expect(errLogs.join("\n")).not.toContain(secret);
 
     let seenAuth = "";
@@ -127,7 +128,8 @@ describe("BharatStatute Week 3 Distribution, Bridge & Diagnostic Scanner", () =>
     }
   });
 
-  it("serves /diagnostic & POST /api/v1/diagnostic/readiness with zero PII, 0 D1 writes, and 401/402 non-regression", async () => {
+  it("serves /diagnostic & POST /api/v1/diagnostic/readiness as locked teaser with 429 burst cap, 0 D1 writes, and 401/402 non-regression", async () => {
+    resetDiagnosticRateLimitForTest();
     const db = createMockD1Database();
     const worker = createWorkerHandler({ nowIsoUtc: () => "2026-11-23T05:00:00Z" });
     const env = makeEnv(db);
@@ -138,43 +140,86 @@ describe("BharatStatute Week 3 Distribution, Bridge & Diagnostic Scanner", () =>
     expect(html).toContain("#FAF6EE");
     expect(html).toContain("#0B57D0");
     expect(html).toContain("not formal legal counsel");
+    expect(html).not.toContain("Copy Shareable JSON");
+    expect(html).not.toContain("raw-json");
 
     const goodBody = {
-      entity_role: "data_fiduciary", processing_scope: "india_domestic", as_of_iso_utc: "2026-11-23T00:00:00Z",
+      entity_role: "data_fiduciary", processing_scope: "india_domestic",
       processes_children_data: true, processes_person_with_disability: false, data_volume_tier: "midmarket",
       consent_notice_flags: { standalone_notice: true, withdrawal_parity: true, grievance_contact_present: true, dpbi_complaint_disclosed: false, languages_provided: ["English", "Hindi"], rule10_verifiable_parental_consent: false },
       breach_readiness_flags: { has_6h_cert_in_playbook: false, has_72h_dpbi_rule7_playbook: false, has_365d_rule6_8_log_retention: true },
-      export_invoice_scenario: { customer_country_iso2: "US", service_type: "saas_subscription", currency: "USD", amount_minor: 17900, has_active_gst_lut_rfd11: true, invoice_date_iso_utc: "2026-11-23" },
+      export_lut_check: { include_export: true, has_active_gst_lut_rfd11: true },
     };
-    const scanRes = await worker.fetch(new Request("https://statute.srigenmedia.com/api/v1/diagnostic/readiness", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(goodBody) }), env);
+    const scanRes = await worker.fetch(new Request("https://statute.srigenmedia.com/api/v1/diagnostic/readiness", {
+      method: "POST", headers: { "content-type": "application/json", "cf-connecting-ip": "203.0.113.10" }, body: JSON.stringify(goodBody),
+    }), env);
     expect(scanRes.status).toBe(200);
-    const scan = (await scanRes.json()) as {
-      readiness_score_0_100: number; days_until_may_2027_enforcement: number; max_statutory_penalty_inr_crore: number;
-      gaps: { code: string }[]; determination_sha256: string; zero_pii_verified: boolean; export_edf_gst_summary: { softex_retired: boolean; purpose_code: string };
+    const scanText = await scanRes.text();
+    expect(scanText).not.toContain("P0802");
+    expect(scanText).not.toContain("Implement Rule 10");
+    expect(scanText).not.toContain("Automate 6-hour");
+    expect(scanText).not.toContain("section_or_rule");
+    expect(scanText).not.toContain("IGST_WITH_REFUND");
+    expect(scanText).not.toContain("softex_retired");
+    const scan = JSON.parse(scanText) as {
+      preview_locked: boolean; audit_proof_locked: boolean; readiness_score_0_100: number;
+      days_until_may_2027_enforcement: number; max_statutory_penalty_inr_crore: number;
+      gap_summary: { total: number; critical: number }; sample_gap: Record<string, unknown> | null;
+      locked_gaps_count: number; export_check_preview: { export_risk_flagged: boolean; details_locked: boolean } | null;
+      determination_sha256?: unknown; gaps?: unknown; export_edf_gst_summary?: unknown; zero_pii_verified: boolean;
     };
+    expect(scan.sample_gap?.["remediation"]).toBeUndefined();
+    expect(scan.sample_gap?.["section_or_rule"]).toBeUndefined();
+    expect(scan.preview_locked).toBe(true);
+    expect(scan.audit_proof_locked).toBe(true);
+    expect(scan.determination_sha256).toBeUndefined();
+    expect(scan.gaps).toBeUndefined();
+    expect(scan.export_edf_gst_summary).toBeUndefined();
     expect(scan.zero_pii_verified).toBe(true);
     expect(scan.days_until_may_2027_enforcement).toBe(171);
     expect(scan.max_statutory_penalty_inr_crore).toBe(200);
-    expect(scan.determination_sha256).toMatch(/^[a-f0-9]{64}$/);
-    expect(scan.export_edf_gst_summary.softex_retired).toBe(true);
-    expect(scan.export_edf_gst_summary.purpose_code).toBe("P0802");
-    expect(scan.gaps.map((g) => g.code)).toContain("MISSING_VERIFIABLE_PARENTAL_CONSENT");
+    expect(scan.sample_gap?.["code"]).toBe("MISSING_VERIFIABLE_PARENTAL_CONSENT");
+    expect(scan.sample_gap?.["details_locked"]).toBe(true);
+    expect(scan.locked_gaps_count).toBeGreaterThanOrEqual(1);
+    expect(scan.gap_summary.total).toBe(1 + scan.locked_gaps_count);
+    expect(scan.export_check_preview).toEqual({ export_risk_flagged: false, details_locked: true });
     expect(db.ledger).toHaveLength(0);
     expect(db.entitlements.size).toBe(0);
 
+    const noLutRes = await worker.fetch(new Request("https://statute.srigenmedia.com/api/v1/diagnostic/readiness", {
+      method: "POST", headers: { "content-type": "application/json", "cf-connecting-ip": "203.0.113.10" },
+      body: JSON.stringify({ ...goodBody, export_lut_check: { include_export: true, has_active_gst_lut_rfd11: false } }),
+    }), env);
+    expect(noLutRes.status).toBe(200);
+    expect(((await noLutRes.json()) as { export_check_preview: { export_risk_flagged: boolean } }).export_check_preview.export_risk_flagged).toBe(true);
+
     const piiRes = await worker.fetch(new Request("https://statute.srigenmedia.com/api/v1/diagnostic/readiness", {
-      method: "POST", headers: { "content-type": "application/json" },
+      method: "POST", headers: { "content-type": "application/json", "cf-connecting-ip": "203.0.113.10" },
       body: JSON.stringify({ ...goodBody, consent_notice_flags: { ...goodBody.consent_notice_flags, languages_provided: ["citizen@example.com"] } }),
     }), env);
     expect(piiRes.status).toBe(400);
 
-    const extraRes = await worker.fetch(new Request("https://statute.srigenmedia.com/api/v1/diagnostic/readiness", {
-      method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...goodBody, unexpected_flag: 1 }),
+    const legacyExportRes = await worker.fetch(new Request("https://statute.srigenmedia.com/api/v1/diagnostic/readiness", {
+      method: "POST", headers: { "content-type": "application/json", "cf-connecting-ip": "203.0.113.10" },
+      body: JSON.stringify({ ...goodBody, export_invoice_scenario: { customer_country_iso2: "US", service_type: "saas_subscription", currency: "USD", amount_minor: 17900, has_active_gst_lut_rfd11: true, invoice_date_iso_utc: "2026-11-23" } }),
     }), env);
-    expect(extraRes.status).toBe(400);
+    expect(legacyExportRes.status).toBe(400);
+
+    const legacyDateRes = await worker.fetch(new Request("https://statute.srigenmedia.com/api/v1/diagnostic/readiness", {
+      method: "POST", headers: { "content-type": "application/json", "cf-connecting-ip": "203.0.113.10" },
+      body: JSON.stringify({ ...goodBody, as_of_iso_utc: "2026-11-23T00:00:00Z" }),
+    }), env);
+    expect(legacyDateRes.status).toBe(400);
+
+    const burstRes = await worker.fetch(new Request("https://statute.srigenmedia.com/api/v1/diagnostic/readiness", {
+      method: "POST", headers: { "content-type": "application/json", "cf-connecting-ip": "203.0.113.10" },
+      body: JSON.stringify(goodBody),
+    }), env);
+    expect(burstRes.status).toBe(429);
+    expect(burstRes.headers.get("retry-after")).toBe("60");
 
     const bigRes = await worker.fetch(new Request("https://statute.srigenmedia.com/api/v1/diagnostic/readiness", {
-      method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...goodBody, pad: "x".repeat(9000) }),
+      method: "POST", headers: { "content-type": "application/json", "cf-connecting-ip": "203.0.113.11" }, body: JSON.stringify({ ...goodBody, pad: "x".repeat(9000) }),
     }), env);
     expect(bigRes.status).toBe(413);
 
