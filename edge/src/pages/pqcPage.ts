@@ -13,7 +13,9 @@ export function renderPqcPageHtml(googleClientId = ""): string {
 <title>Post-Quantum Cryptography (PQC) TLS 1.3 Probe | BharatStatute</title>
 <style>
 *,*::before,*::after{box-sizing:border-box}
+[hidden]{display:none!important}
 html,body{margin:0;padding:0;max-width:100%;overflow-x:hidden;background:#FAF6EE;color:#1F1F1F;font-family:system-ui,-apple-system,sans-serif;line-height:1.5}
+[hidden]{display:none!important}
 .wrap{max-width:1040px;margin:0 auto;padding:20px 16px}
 .topbar{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding-bottom:12px;border-bottom:1px solid #E0E2E0}
 .brand{font-weight:700;font-size:17px;color:#1F1F1F;text-decoration:none}
