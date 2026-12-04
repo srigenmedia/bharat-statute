@@ -68,6 +68,7 @@ footer{margin-top:20px;padding-top:12px;border-top:1px solid #E0E2E0;font-size:1
         <button type="button" class="btn-sec sample-btn" data-url="https://razorpay.com/privacy/">Razorpay</button>
         <button type="button" class="btn-sec sample-btn" data-url="https://www.zoho.com/privacy.html">Zoho</button>
         <button type="button" class="btn-sec sample-btn" data-url="https://darwinbox.com/privacy-policy">Darwinbox</button>
+        <a class="btn-sec" href="/pqc">Run PQC TLS 1.3 Probe</a>
       </div>
     </form>
   </section>

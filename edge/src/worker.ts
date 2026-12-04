@@ -14,11 +14,13 @@ import { createLedgerStore, type D1DatabaseLike, hashTenantRef } from "./billing
 import { handlePayPalWebhook, type PayPalFetchLike } from "./billing/paypalWebhook.js";
 import { handleRazorpayWebhook } from "./billing/razorpayWebhook.js";
 import { handleDiagnosticReadiness } from "./diagnostic/readinessScanner.js";
+import { handlePqcProxy, type PqcFetchLike, type PqcRateLimiter } from "./diagnostic/pqcProxy.js";
 import { handleDiagnosticBenchmark } from "./diagnostic/urlBenchmark.js";
 import { renderDiagnosticPageHtml } from "./pages/diagnosticPage.js";
 import { renderFaqOrTrustPage } from "./pages/faqTrustPages.js";
 import { renderLandingPageHtml } from "./pages/landingPage.js";
 import { renderPolicyPage } from "./pages/policyPages.js";
+import { renderPqcPageHtml } from "./pages/pqcPage.js";
 
 export type WorkerEnv = {
   readonly STATUTE_DB: D1DatabaseLike;
@@ -34,10 +36,13 @@ export type WorkerEnv = {
   readonly PAYPAL_CLIENT_SECRET?: string;
   readonly PAYPAL_API_BASE?: string;
   readonly GOOGLE_CLIENT_ID?: string;
+  readonly PROBE_BACKEND_URL?: string;
+  readonly PROBE_BACKEND_HMAC_SECRET?: string;
+  readonly PQC_LIMITER?: PqcRateLimiter;
 };
 
 export type WorkerDeps = {
-  readonly fetchFn?: PayPalFetchLike;
+  readonly fetchFn?: PayPalFetchLike & PqcFetchLike;
   readonly nowIsoUtc?: () => string;
   readonly tokenVerifier?: TokenVerifier;
 };
@@ -104,6 +109,12 @@ async function routeRequest(request: Request, env: WorkerEnv, deps: WorkerDeps):
   }
   if (method === "GET" && path === "/diagnostic") {
     return new Response(renderDiagnosticPageHtml(), { status: 200, headers: { "content-type": "text/html; charset=utf-8" } });
+  }
+  if (method === "GET" && path === "/pqc") {
+    return new Response(renderPqcPageHtml(env.GOOGLE_CLIENT_ID), { status: 200, headers: { "content-type": "text/html; charset=utf-8" } });
+  }
+  if (method === "POST" && (path === "/api/v1/pqc/probe" || path === "/api/v1/pqc/cbom" || path === "/api/v1/pqc/brief")) {
+    return handlePqcProxy(request, path, env, canonicalResourceUri, verifier, nowEpochSec, deps.fetchFn);
   }
   if (method === "POST" && path === "/api/v1/diagnostic/readiness") {
     return handleDiagnosticReadiness(request, nowIso);
