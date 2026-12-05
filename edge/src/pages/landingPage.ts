@@ -158,7 +158,7 @@ footer{margin-top:24px;padding-top:14px;border-top:1px solid #E0E2E0;font-size:1
         var activeSession=session;
         var tierId=btn.getAttribute("data-tier"),rail=btn.getAttribute("data-rail");
         var currency=rail==="razorpay"?"INR":"USD";
-        var idemp="statute_"+Date.now()+"_"+Math.random().toString(36).slice(2,8);
+        var idemp="statute_"+Date.now()+"_"+(window.crypto&&window.crypto.randomUUID?window.crypto.randomUUID().slice(0,8):String(Date.now()).slice(-6));
         var chk=await postJson("/api/v1/billing/checkout/"+rail,{tier_id:tierId,currency:currency},activeSession.token,{"Idempotency-Key":idemp});
         if(chk.checkout_url){
           setCheckoutLink(chk.checkout_url);

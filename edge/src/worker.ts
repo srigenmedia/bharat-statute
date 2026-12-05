@@ -2,6 +2,14 @@ import { RULEPACK_VERSION } from "../../src/domain/types.js";
 import { type AuthContext, type JsonRpcRequest, handleJsonRpcRequest } from "../../src/mcp/serverAdapter.js";
 import { TOOL_CATALOG } from "../../src/mcp/toolCatalog.js";
 import {
+  buildProblemResponse,
+  mcpMethodNotAllowed,
+  renderApiDocsHtml,
+  resolveRequestId,
+  wrapWithDxHeaders,
+} from "./apiDx.js";
+import { handleApiKeysRoute, primaryD1, verifyApiKeyOrSessionBearer } from "./apiKeysRoutes.js";
+import {
   authenticateBearerRequest,
   buildPaymentRequired402Response,
   buildProtectedResourceMetadata,
@@ -16,11 +24,13 @@ import { handleRazorpayWebhook } from "./billing/razorpayWebhook.js";
 import { handleDiagnosticReadiness } from "./diagnostic/readinessScanner.js";
 import { handlePqcProxy, type PqcFetchLike, type PqcRateLimiter } from "./diagnostic/pqcProxy.js";
 import { handleDiagnosticBenchmark } from "./diagnostic/urlBenchmark.js";
+import { buildBharatStatuteOpenApi } from "./openApiSpec.js";
 import { renderDiagnosticPageHtml } from "./pages/diagnosticPage.js";
 import { renderFaqOrTrustPage } from "./pages/faqTrustPages.js";
 import { renderLandingPageHtml } from "./pages/landingPage.js";
 import { renderPolicyPage } from "./pages/policyPages.js";
 import { renderPqcPageHtml } from "./pages/pqcPage.js";
+import { handleStatuteRestRoute } from "./statuteRestRoutes.js";
 
 export type WorkerEnv = {
   readonly STATUTE_DB: D1DatabaseLike;
@@ -70,17 +80,21 @@ function jsonResponse(body: unknown, status = 200): Response {
 export function createWorkerHandler(deps: WorkerDeps = {}) {
   return {
     async fetch(request: Request, env: WorkerEnv): Promise<Response> {
-      return withSecurityHeaders(await routeRequest(request, env, deps));
+      const requestId = resolveRequestId(request);
+      const response = await routeRequest(request, env, deps, requestId);
+      return withSecurityHeaders(wrapWithDxHeaders(response, requestId));
     },
   };
 }
 
-async function routeRequest(request: Request, env: WorkerEnv, deps: WorkerDeps): Promise<Response> {
-  const path = new URL(request.url).pathname;
+async function routeRequest(request: Request, env: WorkerEnv, deps: WorkerDeps, requestId: string): Promise<Response> {
+  const url = new URL(request.url);
+  const path = url.pathname;
   const method = request.method.toUpperCase();
   const nowIso = deps.nowIsoUtc ? deps.nowIsoUtc() : new Date().toISOString();
   const nowEpochSec = Math.floor(Date.parse(nowIso) / 1000);
   const canonicalResourceUri = env.CANONICAL_RESOURCE_URI ?? "https://statute.srigenmedia.com/mcp";
+  const origin = new URL(canonicalResourceUri).origin;
   const overagePortalUrl = env.OVERAGE_402_PORTAL_URL ?? "https://statute.srigenmedia.com/#pricing";
   const verifier = deps.tokenVerifier ?? createHs256JwtVerifier(env.OAUTH_JWT_SECRET);
   const ledgerStore = createLedgerStore(env.STATUTE_DB);
@@ -88,6 +102,17 @@ async function routeRequest(request: Request, env: WorkerEnv, deps: WorkerDeps):
   if (method === "GET" && path === "/health") {
     return jsonResponse({ ok: true, service: "bharat-statute-edge", rulepack_version: RULEPACK_VERSION, x402_crypto_enabled: env.X402_CRYPTO_ENABLED === "true" });
   }
+  if (method === "GET" && path === "/openapi.json") {
+    return jsonResponse(buildBharatStatuteOpenApi(url.origin));
+  }
+  if (method === "GET" && path === "/docs") {
+    return new Response(renderApiDocsHtml(url.origin), { status: 200, headers: { "content-type": "text/html; charset=utf-8" } });
+  }
+  if (path === "/api/v1/keys" || path.startsWith("/api/v1/keys/")) {
+    return handleApiKeysRoute(request, env, nowIso, { verifier, nowEpochSec, requestId });
+  }
+  const statuteRestRes = await handleStatuteRestRoute(request, env, nowIso, verifier);
+  if (statuteRestRes) return statuteRestRes;
   if (method === "GET" && path === "/.well-known/oauth-protected-resource") {
     return jsonResponse(buildProtectedResourceMetadata(canonicalResourceUri));
   }
@@ -159,6 +184,9 @@ async function routeRequest(request: Request, env: WorkerEnv, deps: WorkerDeps):
     return authRes.ok ? handleGetEntitlementRoute(request, authRes.auth, ledgerStore, overagePortalUrl, canonicalResourceUri) : authRes.response;
   }
 
+  if (path === "/mcp" && method !== "POST") {
+    return mcpMethodNotAllowed(request, origin);
+  }
   if (path === "/mcp" && method === "POST") {
     let rpcReq: JsonRpcRequest;
     try {
@@ -182,14 +210,15 @@ async function routeRequest(request: Request, env: WorkerEnv, deps: WorkerDeps):
     if (DISCOVERY_METHODS.has(rpcReq.method)) {
       return jsonResponse(handleJsonRpcRequest(rpcReq, PUBLIC_AUTH_CONTEXT, ports));
     }
-    const authRes = await authenticateBearerRequest(request, canonicalResourceUri, verifier, nowEpochSec);
+    const authRes = await verifyApiKeyOrSessionBearer(request, env, { verifier, nowEpochSec, requestId });
     if (!authRes.ok) return authRes.response;
 
     if (rpcReq.method === "tools/call") {
       if (rpcReq.params?.requested_tenant_id && rpcReq.params.requested_tenant_id !== authRes.auth.tenant_id) {
         return jsonResponse({ error: "FORBIDDEN", tenant_ref: await hashTenantRef(authRes.auth.tenant_id) }, 403);
       }
-      const quota = await ledgerStore.consumeCallQuota(authRes.auth.tenant_id, nowIso);
+      const primaryLedger = createLedgerStore(primaryD1(env.STATUTE_DB));
+      const quota = await primaryLedger.consumeCallQuota(authRes.auth.tenant_id, nowIso);
       if (!quota.allowed) {
         return buildPaymentRequired402Response(quota.entitlement, overagePortalUrl, canonicalResourceUri, quota.reason);
       }
@@ -197,7 +226,16 @@ async function routeRequest(request: Request, env: WorkerEnv, deps: WorkerDeps):
     return jsonResponse(handleJsonRpcRequest(rpcReq, authRes.auth, ports));
   }
 
-  return jsonResponse({ error: "NOT_FOUND" }, 404);
+  return buildProblemResponse({
+    status: 404,
+    error: "NOT_FOUND",
+    title: "Not Found",
+    detail: `Route ${method} ${path} was not found.`,
+    instance: path,
+    requestId,
+    origin,
+    typeSlug: "not-found",
+  });
 }
 
 export default createWorkerHandler();

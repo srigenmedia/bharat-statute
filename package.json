@@ -9,7 +9,7 @@
     "lint": "oxlint src edge tests",
     "test": "vitest run",
     "pr-gate": "npm run typecheck && npm run lint && npm test",
-    "gate:prepush": "tsc --noEmit --allowUnreachableCode false --noUnusedLocals --noUnusedParameters && vitest run",
+    "gate:prepush": "tsc --noEmit --allowUnreachableCode false --noUnusedLocals --noUnusedParameters && node scripts/check-zero-sim.mjs && vitest run",
     "verify:live": "node scripts/verify-live.mjs"
   },
   "devDependencies": {
