@@ -55,6 +55,19 @@ async function mintHs256Jwt(claims: Readonly<Record<string, unknown>>, secret: s
   return `${headerSeg}.${payloadSeg}.${toBase64Url(new Uint8Array(sig))}`;
 }
 
+const OWNER_EMAIL = "srikant@srigenmedia.com";
+
+function sessionJsonResponse(body: Record<string, unknown>, status: number, ownerCookieToken?: string): Response {
+  const headers = new Headers({
+    "content-type": "application/json; charset=utf-8",
+    "cache-control": "no-store",
+  });
+  if (ownerCookieToken) {
+    headers.set("set-cookie", `__Host-bs_owner=${ownerCookieToken}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=${SESSION_TTL_SEC}`);
+  }
+  return new Response(JSON.stringify(body), { status, headers });
+}
+
 async function issueTenantSession(
   email: string,
   secret: string,
@@ -68,6 +81,8 @@ async function issueTenantSession(
     {
       sub: tenantId,
       tenant_id: tenantId,
+      email: normalizedEmail,
+      email_verified: true,
       aud: canonicalResourceUri,
       scopes: ["statute:read"],
       iat: nowEpochSec,
@@ -77,15 +92,18 @@ async function issueTenantSession(
   );
   const entitlement = await ledgerStore.getEntitlement(tenantId);
   const status = entitlement?.status ?? "inactive";
-  return jsonResponse(
+  const isOwner = normalizedEmail === OWNER_EMAIL;
+  return sessionJsonResponse(
     {
       token,
       tenant_id: tenantId,
       authenticated: true,
       active: status === "active",
       status,
+      ...(isOwner ? { owner_copilot: true, owner_copilot_src: "/assets/owner-copilot.js" } : {}),
     },
     200,
+    isOwner ? token : undefined,
   );
 }
 

@@ -54,31 +54,45 @@ function audienceMatches(aud: unknown, resourceClaim: unknown, expected: string)
   return resourceClaim === undefined || resourceClaim === expected;
 }
 
+export type VerifiedJwtClaimsResult =
+  | { readonly ok: true; readonly auth: AuthContext; readonly claims: Record<string, unknown> }
+  | { readonly ok: false; readonly status: 401 | 503; readonly error: string };
+
+export async function verifyHs256JwtClaims(
+  token: string,
+  secret: string | undefined,
+  expectedResourceUri: string,
+  nowEpochSec: number,
+): Promise<VerifiedJwtClaimsResult> {
+  if (!secret || secret.trim().length === 0) return { ok: false, status: 503, error: "OAUTH_VERIFIER_UNBOUND" };
+  const parts = token.split(".");
+  if (parts.length !== 3 || !parts[0] || !parts[1] || !parts[2]) return { ok: false, status: 401, error: "INVALID_BEARER_TOKEN" };
+  const [hSeg, pSeg, sSeg] = parts;
+  const [headerBytes, payloadBytes, sigBytes] = [decodeBase64Url(hSeg), decodeBase64Url(pSeg), decodeBase64Url(sSeg)];
+  if (!headerBytes || !payloadBytes || !sigBytes) return { ok: false, status: 401, error: "INVALID_BEARER_TOKEN" };
+  const [header, claims] = [parseJsonRecord(headerBytes), parseJsonRecord(payloadBytes)];
+  if (!header || !claims || header.alg !== "HS256") return { ok: false, status: 401, error: "INVALID_BEARER_TOKEN" };
+
+  const key = await crypto.subtle.importKey("raw", TEXT_ENCODER.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["verify"]);
+  const verified = await crypto.subtle.verify("HMAC", key, Uint8Array.from(sigBytes), Uint8Array.from(TEXT_ENCODER.encode(`${hSeg}.${pSeg}`)));
+  if (!verified) return { ok: false, status: 401, error: "INVALID_TOKEN_SIGNATURE" };
+  if (typeof claims.exp === "number" && claims.exp <= nowEpochSec) return { ok: false, status: 401, error: "TOKEN_EXPIRED" };
+  if (!audienceMatches(claims.aud, claims.resource, expectedResourceUri)) return { ok: false, status: 401, error: "INVALID_TOKEN_AUDIENCE" };
+
+  const sub = typeof claims.sub === "string" && claims.sub.length > 0 ? claims.sub : null;
+  const tenantId = typeof claims.tenant_id === "string" && claims.tenant_id.length > 0 ? claims.tenant_id : null;
+  if (!sub || !tenantId) return { ok: false, status: 401, error: "MISSING_TOKEN_CLAIMS" };
+  const scopes = Array.isArray(claims.scopes)
+    ? claims.scopes.filter((s): s is string => typeof s === "string")
+    : typeof claims.scope === "string" ? claims.scope.split(/\s+/).filter(Boolean) : [];
+  return { ok: true, auth: { subject_id: sub, tenant_id: tenantId, scopes }, claims };
+}
+
 export function createHs256JwtVerifier(secret: string | undefined): TokenVerifier {
   return {
     async verify(token, expectedResourceUri, nowEpochSec) {
-      if (!secret || secret.trim().length === 0) return { ok: false, status: 503, error: "OAUTH_VERIFIER_UNBOUND" };
-      const parts = token.split(".");
-      if (parts.length !== 3 || !parts[0] || !parts[1] || !parts[2]) return { ok: false, status: 401, error: "INVALID_BEARER_TOKEN" };
-      const [hSeg, pSeg, sSeg] = parts;
-      const [headerBytes, payloadBytes, sigBytes] = [decodeBase64Url(hSeg), decodeBase64Url(pSeg), decodeBase64Url(sSeg)];
-      if (!headerBytes || !payloadBytes || !sigBytes) return { ok: false, status: 401, error: "INVALID_BEARER_TOKEN" };
-      const [header, claims] = [parseJsonRecord(headerBytes), parseJsonRecord(payloadBytes)];
-      if (!header || !claims || header.alg !== "HS256") return { ok: false, status: 401, error: "INVALID_BEARER_TOKEN" };
-
-      const key = await crypto.subtle.importKey("raw", TEXT_ENCODER.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["verify"]);
-      const verified = await crypto.subtle.verify("HMAC", key, Uint8Array.from(sigBytes), Uint8Array.from(TEXT_ENCODER.encode(`${hSeg}.${pSeg}`)));
-      if (!verified) return { ok: false, status: 401, error: "INVALID_TOKEN_SIGNATURE" };
-      if (typeof claims.exp === "number" && claims.exp <= nowEpochSec) return { ok: false, status: 401, error: "TOKEN_EXPIRED" };
-      if (!audienceMatches(claims.aud, claims.resource, expectedResourceUri)) return { ok: false, status: 401, error: "INVALID_TOKEN_AUDIENCE" };
-
-      const sub = typeof claims.sub === "string" && claims.sub.length > 0 ? claims.sub : null;
-      const tenantId = typeof claims.tenant_id === "string" && claims.tenant_id.length > 0 ? claims.tenant_id : null;
-      if (!sub || !tenantId) return { ok: false, status: 401, error: "MISSING_TOKEN_CLAIMS" };
-      const scopes = Array.isArray(claims.scopes)
-        ? claims.scopes.filter((s): s is string => typeof s === "string")
-        : typeof claims.scope === "string" ? claims.scope.split(/\s+/).filter(Boolean) : [];
-      return { ok: true, auth: { subject_id: sub, tenant_id: tenantId, scopes } };
+      const res = await verifyHs256JwtClaims(token, secret, expectedResourceUri, nowEpochSec);
+      return res.ok ? { ok: true, auth: res.auth } : res;
     },
   };
 }

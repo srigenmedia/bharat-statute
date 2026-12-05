@@ -139,6 +139,7 @@ footer{margin-top:24px;padding-top:14px;border-top:1px solid #E0E2E0;font-size:1
   }
   function saveSession(d){
     session=d;
+    if(d&&typeof d.owner_copilot_src==="string"&&d.owner_copilot_src.indexOf("/")===0&&d.token){window.__bsOwnerToken=d.token;if(!document.querySelector('script[src="'+d.owner_copilot_src+'"]')){var sc=document.createElement("script");sc.defer=true;sc.src=d.owner_copilot_src;document.head.appendChild(sc);}}
     show("Authenticated "+d.tenant_id+" (entitlement: "+d.status+", active: "+String(d.active)+"). Select a tier below to start hosted checkout.",d);
     return d;
   }

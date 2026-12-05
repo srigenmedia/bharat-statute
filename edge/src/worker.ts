@@ -27,6 +27,8 @@ import { renderLandingPageHtml } from "./pages/landingPage.js";
 import { renderPolicyPage } from "./pages/policyPages.js";
 import { renderPqcPageHtml } from "./pages/pqcPage.js";
 import { handleStatuteRestRoute } from "./statuteRestRoutes.js";
+import { type CopilotHubBinding, extractVerifiedOwner, handleOwnerCopilotRoute } from "./ownerCopilot.js";
+import { handleOwnerCopilotScript, injectOwnerCopilotTag } from "./ownerCopilotAssets.js";
 
 export type WorkerEnv = {
   readonly STATUTE_DB: D1DatabaseLike;
@@ -46,6 +48,8 @@ export type WorkerEnv = {
   readonly PROBE_BACKEND_HMAC_SECRET?: string;
   readonly PQC_LIMITER?: PqcRateLimiter;
   readonly CONSENT_LIMITER?: PqcRateLimiter;
+  readonly COPILOT_HUB?: CopilotHubBinding;
+  readonly COPILOT_BRIDGE_HMAC_SECRET?: string;
 };
 
 export type WorkerDeps = {
@@ -96,9 +100,10 @@ async function routeRequest(request: Request, env: WorkerEnv, deps: WorkerDeps, 
   const verifier = deps.tokenVerifier ?? createHs256JwtVerifier(env.OAUTH_JWT_SECRET);
   const ledgerStore = createLedgerStore(env.STATUTE_DB);
 
-  if (method === "GET" && path === "/health") {
-    return jsonResponse({ ok: true, service: "bharat-statute-edge", rulepack_version: RULEPACK_VERSION, x402_crypto_enabled: env.X402_CRYPTO_ENABLED === "true" });
-  }
+  if (method === "GET" && path === "/health") return jsonResponse({ ok: true, service: "bharat-statute-edge", rulepack_version: RULEPACK_VERSION, x402_crypto_enabled: env.X402_CRYPTO_ENABLED === "true" });
+  if (method === "GET" && path === "/assets/owner-copilot.js") return handleOwnerCopilotScript(request, env, nowEpochSec, deps.fetchFn);
+  const ownerCopilotRes = await handleOwnerCopilotRoute(request, env, nowEpochSec, deps.fetchFn);
+  if (ownerCopilotRes) return ownerCopilotRes;
   if (method === "GET" && path === "/openapi.json") return jsonResponse(buildBharatStatuteOpenApi(url.origin));
   if (method === "GET" && path === "/docs") return new Response(renderApiDocsHtml(url.origin), { status: 200, headers: { "content-type": "text/html; charset=utf-8" } });
   if (method === "GET" && path === "/consent.js") return handleConsentScript();
@@ -127,13 +132,13 @@ async function routeRequest(request: Request, env: WorkerEnv, deps: WorkerDeps, 
     });
   }
   if (method === "GET" && path === "/") {
-    return new Response(renderLandingPageHtml(env.GOOGLE_CLIENT_ID), { status: 200, headers: { "content-type": "text/html; charset=utf-8" } });
+    const isOwner = Boolean(await extractVerifiedOwner(request, env, nowEpochSec, deps.fetchFn));
+    return new Response(injectOwnerCopilotTag(renderLandingPageHtml(env.GOOGLE_CLIENT_ID), isOwner), { status: 200, headers: { "content-type": "text/html; charset=utf-8" } });
   }
-  if (method === "GET" && path === "/diagnostic") {
-    return new Response(renderDiagnosticPageHtml(), { status: 200, headers: { "content-type": "text/html; charset=utf-8" } });
-  }
+  if (method === "GET" && path === "/diagnostic") return new Response(renderDiagnosticPageHtml(), { status: 200, headers: { "content-type": "text/html; charset=utf-8" } });
   if (method === "GET" && path === "/pqc") {
-    return new Response(renderPqcPageHtml(env.GOOGLE_CLIENT_ID), { status: 200, headers: { "content-type": "text/html; charset=utf-8" } });
+    const isOwner = Boolean(await extractVerifiedOwner(request, env, nowEpochSec, deps.fetchFn));
+    return new Response(injectOwnerCopilotTag(renderPqcPageHtml(env.GOOGLE_CLIENT_ID), isOwner), { status: 200, headers: { "content-type": "text/html; charset=utf-8" } });
   }
   if (method === "POST" && (path === "/api/v1/pqc/probe" || path === "/api/v1/pqc/cbom" || path === "/api/v1/pqc/brief")) {
     return handlePqcProxy(request, path, env, canonicalResourceUri, verifier, nowEpochSec, deps.fetchFn);
