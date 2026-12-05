@@ -173,6 +173,34 @@ export function buildBharatStatuteOpenApi(origin = "https://statute.srigenmedia.
           responses: { "200": { description: "Tenant entitlement status" }, "401": problemRef("Unauthorized") },
         },
       },
+      "/consent.js": {
+        get: { summary: "Zero-dependency <12 KB Shadow-DOM DPDP 2025 consent widget script", responses: { "200": { description: "JavaScript embed bundle" } } },
+      },
+      "/consent-embed": {
+        get: { summary: "Self-serve 1-line DPDP consent widget setup & 23-language live preview", responses: { "200": { description: "HTML setup page" } } },
+      },
+      "/api/v1/consent/sites": {
+        get: { summary: "List tenant DPDP consent sites and monthly usage", security: BEARER_AUTH, responses: { "200": { description: "Consent sites" }, "401": problemRef("Unauthorized") } },
+        post: { summary: "Register a DPDP consent site and mint pk_dpdp_live_*", security: BEARER_AUTH, requestBody: { required: true, content: { "application/json": { schema: { type: "object", required: ["site_name", "allowed_origins", "grievance_email"] } } } }, responses: { "201": { description: "Site created" }, "400": problemRef("Invalid arguments"), "401": problemRef("Unauthorized") } },
+      },
+      "/api/v1/consent/sites/{siteId}": {
+        patch: { summary: "Update DPDP consent site settings (BOLA enforced)", security: BEARER_AUTH, parameters: [{ name: "siteId", in: "path", required: true, schema: { type: "string" } }], responses: { "200": { description: "Updated" }, "403": problemRef("Forbidden"), "404": problemRef("Not found") } },
+      },
+      "/api/v1/consent/sites/{siteId}/receipts": {
+        get: { summary: "Export zero-PII DPDP consent receipts (JSON or CSV)", security: BEARER_AUTH, parameters: [{ name: "siteId", in: "path", required: true, schema: { type: "string" } }, { name: "format", in: "query", required: false, schema: { type: "string", enum: ["json", "csv"] } }], responses: { "200": { description: "Receipt audit log" }, "403": problemRef("Forbidden") } },
+      },
+      "/api/v1/consent/config": {
+        get: { summary: "Fetch origin-checked site notice config & localized Rule 3 strings", parameters: [{ name: "site", in: "query", required: true, schema: { type: "string" } }, { name: "lang", in: "query", required: false, schema: { type: "string" } }], responses: { "200": { description: "Site config" }, "403": problemRef("Origin not allowed"), "404": problemRef("Site not found") } },
+      },
+      "/api/v1/consent/receipt": {
+        post: { summary: "Record zero-PII DPDP consent grant receipt (rate-limited & metered)", requestBody: { required: true, content: { "application/json": { schema: { type: "object", required: ["site_id", "client_token", "purposes"] } } } }, responses: { "201": { description: "Receipt minted" }, "403": problemRef("Origin not allowed"), "429": problemRef("Rate limit exceeded") } },
+      },
+      "/api/v1/consent/withdraw": {
+        post: { summary: "Record 1-click DPDP §6(4) consent withdrawal (never quota-blocked)", requestBody: { required: true, content: { "application/json": { schema: { type: "object", required: ["site_id", "client_token"] } } } }, responses: { "201": { description: "Withdrawal recorded" }, "403": problemRef("Origin not allowed"), "429": problemRef("Rate limit exceeded") } },
+      },
+      "/api/v1/consent/verify/{receiptId}": {
+        get: { summary: "Public zero-PII cryptographic consent receipt verifier", parameters: [{ name: "receiptId", in: "path", required: true, schema: { type: "string" } }], responses: { "200": { description: "Verified receipt" }, "404": problemRef("Not found") } },
+      },
       "/mcp": {
         post: {
           summary: `MCP Streamable HTTP JSON-RPC 2.0 endpoint (${TOOL_CATALOG.length} statutory tools)`,

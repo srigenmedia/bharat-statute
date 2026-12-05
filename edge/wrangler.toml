@@ -22,3 +22,8 @@ enabled = true
 name = "PQC_LIMITER"
 namespace_id = "7103"
 simple = { limit = 5, period = 60 }
+
+[[ratelimits]]
+name = "CONSENT_LIMITER"
+namespace_id = "7104"
+simple = { limit = 10, period = 60 }

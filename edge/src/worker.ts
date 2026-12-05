@@ -2,29 +2,25 @@ import { RULEPACK_VERSION } from "../../src/domain/types.js";
 import { type AuthContext, type JsonRpcRequest, handleJsonRpcRequest } from "../../src/mcp/serverAdapter.js";
 import { TOOL_CATALOG } from "../../src/mcp/toolCatalog.js";
 import {
-  buildProblemResponse,
-  mcpMethodNotAllowed,
-  renderApiDocsHtml,
-  resolveRequestId,
-  wrapWithDxHeaders,
+  buildProblemResponse, mcpMethodNotAllowed, renderApiDocsHtml, resolveRequestId, wrapWithDxHeaders,
 } from "./apiDx.js";
 import { handleApiKeysRoute, primaryD1, verifyApiKeyOrSessionBearer } from "./apiKeysRoutes.js";
 import {
-  authenticateBearerRequest,
-  buildPaymentRequired402Response,
-  buildProtectedResourceMetadata,
-  createHs256JwtVerifier,
-  type TokenVerifier,
+  authenticateBearerRequest, buildPaymentRequired402Response, buildProtectedResourceMetadata,
+  createHs256JwtVerifier, type TokenVerifier,
 } from "./auth/oauthGuard.js";
 import { handleSelfServeAuth } from "./auth/selfServeAuth.js";
 import { handleCheckoutRoute, handleGetEntitlementRoute } from "./billing/checkoutRoutes.js";
 import { createLedgerStore, type D1DatabaseLike, hashTenantRef } from "./billing/ledgerStore.js";
 import { handlePayPalWebhook, type PayPalFetchLike } from "./billing/paypalWebhook.js";
 import { handleRazorpayWebhook } from "./billing/razorpayWebhook.js";
+import { handleConsentScript } from "./consent/consentEmbedScript.js";
+import { handleConsentRoute } from "./consent/consentRoutes.js";
 import { handleDiagnosticReadiness } from "./diagnostic/readinessScanner.js";
 import { handlePqcProxy, type PqcFetchLike, type PqcRateLimiter } from "./diagnostic/pqcProxy.js";
 import { handleDiagnosticBenchmark } from "./diagnostic/urlBenchmark.js";
 import { buildBharatStatuteOpenApi } from "./openApiSpec.js";
+import { renderConsentEmbedPageHtml } from "./pages/consentEmbedPage.js";
 import { renderDiagnosticPageHtml } from "./pages/diagnosticPage.js";
 import { renderFaqOrTrustPage } from "./pages/faqTrustPages.js";
 import { renderLandingPageHtml } from "./pages/landingPage.js";
@@ -49,6 +45,7 @@ export type WorkerEnv = {
   readonly PROBE_BACKEND_URL?: string;
   readonly PROBE_BACKEND_HMAC_SECRET?: string;
   readonly PQC_LIMITER?: PqcRateLimiter;
+  readonly CONSENT_LIMITER?: PqcRateLimiter;
 };
 
 export type WorkerDeps = {
@@ -102,12 +99,12 @@ async function routeRequest(request: Request, env: WorkerEnv, deps: WorkerDeps, 
   if (method === "GET" && path === "/health") {
     return jsonResponse({ ok: true, service: "bharat-statute-edge", rulepack_version: RULEPACK_VERSION, x402_crypto_enabled: env.X402_CRYPTO_ENABLED === "true" });
   }
-  if (method === "GET" && path === "/openapi.json") {
-    return jsonResponse(buildBharatStatuteOpenApi(url.origin));
-  }
-  if (method === "GET" && path === "/docs") {
-    return new Response(renderApiDocsHtml(url.origin), { status: 200, headers: { "content-type": "text/html; charset=utf-8" } });
-  }
+  if (method === "GET" && path === "/openapi.json") return jsonResponse(buildBharatStatuteOpenApi(url.origin));
+  if (method === "GET" && path === "/docs") return new Response(renderApiDocsHtml(url.origin), { status: 200, headers: { "content-type": "text/html; charset=utf-8" } });
+  if (method === "GET" && path === "/consent.js") return handleConsentScript();
+  if (method === "GET" && path === "/consent-embed") return new Response(renderConsentEmbedPageHtml(env.GOOGLE_CLIENT_ID), { status: 200, headers: { "content-type": "text/html; charset=utf-8" } });
+  const consentRes = await handleConsentRoute(request, env, nowIso, verifier, requestId);
+  if (consentRes) return consentRes;
   if (path === "/api/v1/keys" || path.startsWith("/api/v1/keys/")) {
     return handleApiKeysRoute(request, env, nowIso, { verifier, nowEpochSec, requestId });
   }

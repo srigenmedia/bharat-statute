@@ -132,3 +132,22 @@ export function resolveSkuQuote(
     },
   };
 }
+
+export type ConsentEmbedPlanId = "embed_free" | "embed_starter" | "embed_growth" | "embed_scale";
+export type ConsentEmbedPlan = {
+  readonly tier_id: ConsentEmbedPlanId;
+  readonly display_name: string;
+  readonly monthly_receipt_limit: number;
+  readonly allow_hide_badge: boolean;
+  readonly inr_base_minor: number;
+  readonly inr_tax_minor: number;
+  readonly inr_total_minor: number;
+  readonly razorpay_plan_id: string | null;
+};
+
+export const CONSENT_EMBED_PLANS: Readonly<Record<ConsentEmbedPlanId, ConsentEmbedPlan>> = Object.freeze({
+  embed_free: Object.freeze({ tier_id: "embed_free", display_name: "Free Embed", monthly_receipt_limit: 1000, allow_hide_badge: false, inr_base_minor: 0, inr_tax_minor: 0, inr_total_minor: 0, razorpay_plan_id: null }),
+  embed_starter: Object.freeze({ tier_id: "embed_starter", display_name: "Starter Embed", monthly_receipt_limit: 25000, allow_hide_badge: true, inr_base_minor: 99900, inr_tax_minor: 17982, inr_total_minor: 117882, razorpay_plan_id: null }),
+  embed_growth: Object.freeze({ tier_id: "embed_growth", display_name: "Growth Embed", monthly_receipt_limit: 150000, allow_hide_badge: true, inr_base_minor: 299900, inr_tax_minor: 53982, inr_total_minor: 353882, razorpay_plan_id: null }),
+  embed_scale: Object.freeze({ tier_id: "embed_scale", display_name: "Scale Embed", monthly_receipt_limit: 1000000, allow_hide_badge: true, inr_base_minor: 999900, inr_tax_minor: 179982, inr_total_minor: 1179882, razorpay_plan_id: null }),
+});
