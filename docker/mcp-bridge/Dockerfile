@@ -1,4 +1,4 @@
-FROM node:22-alpine
+FROM node:24-alpine
 
 LABEL org.opencontainers.image.source="https://github.com/srigenmedia/bharat-statute"
 LABEL org.opencontainers.image.title="BharatStatute MCP Bridge"
