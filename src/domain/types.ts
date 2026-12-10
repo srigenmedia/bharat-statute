@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 
-export const RULEPACK_VERSION = "2026.12.03-dpdp2025-so5458e-fema2026";
+export const RULEPACK_VERSION = "2026.12.10-dpdp2025-gsr120e-gsr843e-gsr892e-so5458e-fema2026";
 export const ADVISORY_DISCLAIMER =
   "Deterministic statutory engineering oracle — not formal legal counsel";
 

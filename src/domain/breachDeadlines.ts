@@ -79,7 +79,7 @@ export function computeBreachDeadlines(input: BreachDeadlinesInput): StatuteEnve
     window_hours: dpdpApplies ? 0 : null,
     deadline_utc: dpdpApplies ? formatUtcIso(discoveredMs) : null,
     deadline_ist: dpdpApplies ? formatIstIso(discoveredMs) : null,
-    statutory_ref: "DPDP Rules 2025 Rule 7(1)(a)",
+    statutory_ref: "DPDP Rules 2025 Rule 7(2)(a)",
   };
   const dpbiDetailed = buildTimedDeadline(
     "DPBI",
@@ -100,7 +100,7 @@ export function computeBreachDeadlines(input: BreachDeadlinesInput): StatuteEnve
     window_hours: dpdpApplies ? 0 : null,
     deadline_utc: dpdpApplies ? formatUtcIso(discoveredMs) : null,
     deadline_ist: dpdpApplies ? formatIstIso(discoveredMs) : null,
-    statutory_ref: "DPDP Rules 2025 Rule 7(1)(b)",
+    statutory_ref: "DPDP Rules 2025 Rule 7(1)(a)-(e)",
   };
 
   const sectoralAndSla: BreachChannelDeadline[] = [];

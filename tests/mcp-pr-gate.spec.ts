@@ -48,7 +48,7 @@ describe("BharatStatute 9-Fault MCP PR Gate", () => {
         inputSchema: { additionalProperties: boolean };
       }[];
     };
-    expect(toolsObj.tools).toHaveLength(4);
+    expect(toolsObj.tools).toHaveLength(6);
     for (const tool of toolsObj.tools) {
       expect(tool.name.length).toBeLessThan(64);
       expect(tool.name).toMatch(/^[a-z0-9_]+$/);

@@ -127,8 +127,8 @@ export function validateConsentNotice(input: ConsentNoticeInput): StatuteEnvelop
   }
   if (input.targets_person_with_disability && !input.verifiable_lawful_guardian_consent_flow) {
     pushViolation(
-      { code: "MISSING_LAWFUL_GUARDIAN_CONSENT", severity: "CRITICAL", section_or_rule: "DPDP Act Section 9(1) (S.O. 5458(E)) / Rule 10(2)", message: "Processing personal data of a person with disability without verifiable lawful guardian consent triggers INR 200 Crore penalty exposure." },
-      "Implement Rule 10(2) lawful guardian verification (court / designated authority under RPwD Act or National Trust Act) before collecting disability principal data.",
+      { code: "MISSING_LAWFUL_GUARDIAN_CONSENT", severity: "CRITICAL", section_or_rule: "DPDP Act Section 9(1) (S.O. 5458(E)) / Rule 11", message: "Processing personal data of a person with disability without verifiable lawful guardian consent triggers INR 200 Crore penalty exposure." },
+      "Implement Rule 11 lawful guardian verification (court / designated authority under RPwD Act or National Trust Act) before collecting disability principal data.",
       40,
       200,
     );
@@ -148,7 +148,7 @@ export function validateConsentNotice(input: ConsentNoticeInput): StatuteEnvelop
     [
       makeCitation("Digital Personal Data Protection Act, 2023", "Sections 5, 6, 9 & Third Schedule"),
       makeCitation("S.O. 5458(E) (DPDP Removal of Difficulties Order, 2026)", "Section 9(1) guardian consent clarification (05.10.2026)"),
-      makeCitation("G.S.R. 846(E) (DPDP Rules 2025)", "Rules 3, 5 & 10(1)-(2)"),
+      makeCitation("G.S.R. 846(E) (DPDP Rules 2025)", "Rules 3, 5, 10 & 11"),
     ],
     result,
   );

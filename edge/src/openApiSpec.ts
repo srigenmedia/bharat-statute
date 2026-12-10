@@ -104,6 +104,8 @@ export function buildBharatStatuteOpenApi(origin = "https://statute.srigenmedia.
       "/api/v1/statute/breach": { post: statuteOp("Compute CERT-In 6h & DPDP 72h breach deadlines", "statute_compute_breach_deadlines") },
       "/api/v1/statute/consent": { post: statuteOp("Validate DPDP Section 5 / Rule 3 consent notice", "statute_validate_consent_notice") },
       "/api/v1/statute/edf": { post: statuteOp("Validate Indian GST LUT & FEMA 2026 EDF obligations", "statute_validate_export_edf_gst") },
+      "/api/v1/statute/ai-lifecycle": { post: statuteOp("Evaluate DPDP 2025 AI Lifecycle, SGI & Cross-Border Rules", "statute_evaluate_ai_lifecycle") },
+      "/api/v1/statute/prelaunch": { post: statuteOp("Run composite DPDP Pre-Launch Developer & App Compliance Gate", "statute_dpdp_prelaunch_check") },
       "/api/v1/keys": {
         get: {
           summary: "List tenant API keys (cursor paginated metadata only; never plaintext secrets)",

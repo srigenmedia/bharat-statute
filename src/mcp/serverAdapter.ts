@@ -1,7 +1,9 @@
 import { listUiResources, readUiResource } from "../../edge/src/mcp/uiResources.js";
+import { type AiLifecycleComplianceInput, evaluateAiLifecycleCompliance } from "../domain/aiLifecycleRules.js";
 import { computeBreachDeadlines } from "../domain/breachDeadlines.js";
 import { validateConsentNotice } from "../domain/consentNotice.js";
 import { evaluateDpdpObligations } from "../domain/dpdpObligations.js";
+import { type DpdpPrelaunchInput, evaluateDpdpPrelaunch } from "../domain/dpdpPrelaunchRules.js";
 import { validateExportEdfGst } from "../domain/exportEdfGst.js";
 import {
   type BreachDeadlinesInput,
@@ -94,6 +96,10 @@ function dispatchVerifiedTool(name: ToolName, args: PlainObject): StatuteEnvelop
       return validateConsentNotice(args as unknown as ConsentNoticeInput);
     case "statute_validate_export_edf_gst":
       return validateExportEdfGst(args as unknown as ExportEdfGstInput);
+    case "statute_evaluate_ai_lifecycle":
+      return evaluateAiLifecycleCompliance(args as unknown as AiLifecycleComplianceInput);
+    case "statute_dpdp_prelaunch_check":
+      return evaluateDpdpPrelaunch(args as unknown as DpdpPrelaunchInput);
   }
 }
 

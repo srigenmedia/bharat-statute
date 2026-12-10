@@ -1,4 +1,12 @@
-import { STATUTE_SKU_CATALOG, STATUTE_TIER_ORDER } from "../billing/skuCatalog.js";
+import { STATUTE_SKU_CATALOG } from "../billing/skuCatalog.js";
+import {
+  ASSURANCE_PILLARS,
+  DISPLAY_TIER_ORDER,
+  LANDING_CSS,
+  SECTOR_CARDS,
+  STATUTORY_INSTRUMENTS,
+  TIER_COPY,
+} from "./landingStylesAndData.js";
 
 function formatInr(minor: number): string {
   return `INR ${(minor / 100).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -12,26 +20,56 @@ function escapeAttr(value: string): string {
   return value.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 }
 
+const SEAL_SVG = `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 2L4 5.5V11.2C4 16.3 7.4 20.9 12 22C16.6 20.9 20 16.3 20 11.2V5.5L12 2Z" stroke="#E5D19B" stroke-width="1.6"/><path d="M8.5 11.8L10.9 14.2L15.6 9.5" stroke="#E5D19B" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+
 export function renderLandingPageHtml(googleClientId = ""): string {
   const safeClientId = googleClientId.trim();
-  const tierCards = STATUTE_TIER_ORDER.map((tierId) => {
+  const instrumentRows = STATUTORY_INSTRUMENTS.map((row) => `
+    <div class="ledger-row">
+      <div>
+        <div class="ledger-name">${row.instrument}</div>
+        <div class="ledger-ref">${row.gazette} · ${row.exposure}</div>
+      </div>
+      <span class="badge ${row.tone === "emerald" ? "badge-emerald" : "badge-brass"}">${row.status}</span>
+    </div>`).join("");
+
+  const assuranceCards = ASSURANCE_PILLARS.map((item) => `
+    <div class="assure-card">
+      <div class="assure-lbl">${item.label}</div>
+      <div class="assure-val">${item.value}</div>
+    </div>`).join("");
+
+  const sectorCards = SECTOR_CARDS.map((card) => `
+    <article class="sector-card">
+      <div class="sector-code">${card.code}</div>
+      <h3>${card.title}</h3>
+      <p>${card.body}</p>
+    </article>`).join("");
+
+  const tierCards = DISPLAY_TIER_ORDER.map((tierId) => {
     const sku = STATUTE_SKU_CATALOG[tierId];
-    return `<article class="tier">
+    const copy = TIER_COPY[tierId];
+    const featured = tierId === "pilot_30d" ? " tier-featured" : "";
+    const proFormaBtn = tierId === "pilot_30d"
+      ? `\n        <a class="cta" href="mailto:srikant@srigenmedia.com?subject=BharatStatute%2030-Day%20Institutional%20Pilot%20Pro-Forma%20GST%20Invoice">Request Pro-Forma GST Invoice (PO / NEFT)</a>`
+      : "";
+    return `<article class="tier${featured}">
       <div class="tier-top">
         <h2>${sku.display_name}</h2>
-        <span class="pill num">${sku.monthly_call_limit.toLocaleString("en-US")} calls / ${sku.cadence === "30d" ? "30d" : "mo"}</span>
+        <span class="pill">${copy.badge}</span>
       </div>
+      <p class="sub">${copy.summary}</p>
       <div class="price-row num">
         <div><strong>${formatInr(sku.inr.base_minor)}</strong> + 18% GST (${formatInr(sku.inr.tax_minor)}) = <strong>${formatInr(sku.inr.total_minor)}</strong></div>
-        <div class="sub">${sku.inr.sac_or_purpose_code} | Razorpay INR</div>
+        <div class="sub">${sku.inr.sac_or_purpose_code} · ${sku.monthly_call_limit.toLocaleString("en-US")} checks / ${sku.cadence === "30d" ? "30d" : "mo"} · Razorpay INR</div>
       </div>
       <div class="price-row num">
         <div><strong>${formatUsd(sku.usd.total_minor)}</strong> (${sku.usd.tax_regime})</div>
-        <div class="sub">FEMA Purpose ${sku.usd.sac_or_purpose_code} | PayPal USD</div>
+        <div class="sub">FEMA Purpose ${sku.usd.sac_or_purpose_code} · PayPal USD</div>
       </div>
-      <div class="tier-actions">
-        <button class="cta sub-btn" type="button" data-tier="${sku.tier_id}" data-rail="razorpay">Subscribe — Razorpay (INR)</button>
-        <button class="cta-sec sub-btn" type="button" data-tier="${sku.tier_id}" data-rail="paypal">Subscribe — PayPal (USD)</button>${sku.tier_id === "pilot_30d" ? '\n        <a class="cta-sec" href="mailto:srikant@srigenmedia.com?subject=BharatStatute%2030-Day%20Pilot%20Pro-Forma%20GST%20Invoice">Request Pro-Forma GST Invoice (PO / NEFT — 100% Credited)</a>' : ""}
+      <div class="tier-actions">${proFormaBtn}
+        <button class="${tierId === "pilot_30d" ? "cta-sec" : "cta"} sub-btn" type="button" data-tier="${sku.tier_id}" data-rail="razorpay">Subscribe — Razorpay (INR)</button>
+        <button class="cta-sec sub-btn" type="button" data-tier="${sku.tier_id}" data-rail="paypal">Subscribe — PayPal (USD)</button>
       </div>
     </article>`;
   }).join("\n");
@@ -42,74 +80,89 @@ export function renderLandingPageHtml(googleClientId = ""): string {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>BharatStatute | DPDP 2025, CERT-In &amp; FEMA EDF MCP Oracle</title>
-<style>
-*,*::before,*::after{box-sizing:border-box}
-html,body{margin:0;padding:0;max-width:100%;overflow-x:hidden;background:#FAF6EE;color:#1F1F1F;font-family:system-ui,-apple-system,sans-serif;line-height:1.5}
-.wrap{max-width:1120px;margin:0 auto;padding:24px 16px}
-.topbar{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding-bottom:14px;border-bottom:1px solid #E0E2E0}
-.brand{font-weight:700;font-size:18px;color:#1F1F1F;text-decoration:none}
-.links{display:flex;gap:14px;flex-wrap:wrap}
-.links a{color:#0B57D0;text-decoration:none;font-weight:600;font-size:14px}
-.hero,.auth-bar{background:#FFFFFF;border:1px solid #E0E2E0;border-radius:14px;padding:20px;margin-top:18px}
-.hero h1{margin:0 0 8px;font-size:26px;line-height:1.25}
-.banner{margin-top:14px;padding:12px 14px;border-radius:10px;background:#FAF6EE;border:1px solid #E0E2E0;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
-.cta,.cta-sec{padding:9px 14px;border-radius:8px;text-decoration:none;font-weight:600;font-size:13px;white-space:nowrap;cursor:pointer}
-.cta{background:#0B57D0;color:#FFFFFF;border:none}
-.cta-sec{background:#FFFFFF;color:#0B57D0;border:1px solid #E0E2E0}
-.auth-row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;margin-top:18px}
-.tier{background:#FFFFFF;border:1px solid #E0E2E0;border-radius:12px;padding:16px;display:flex;flex-direction:column;gap:10px}
-.tier-top{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
-.tier h2{margin:0;font-size:16px}
-.pill{background:#E8F0FE;color:#0B57D0;border-radius:999px;padding:2px 8px;font-size:12px;font-weight:600;white-space:nowrap}
-.num{font-variant-numeric:tabular-nums}
-.price-row{border-top:1px solid #E0E2E0;padding-top:8px;font-size:13px}
-.sub{font-size:12px;color:#444746;margin-top:4px}
-.tier-actions{display:flex;flex-direction:column;gap:8px;margin-top:auto;padding-top:8px;border-top:1px solid #E0E2E0}
-pre{background:#FAF6EE;border:1px solid #E0E2E0;border-radius:8px;padding:10px;overflow-x:auto;font-size:12px;margin:10px 0 0}
-footer{margin-top:24px;padding-top:14px;border-top:1px solid #E0E2E0;font-size:13px;color:#444746;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
-</style>${gsiTag}
+<title>BharatStatute | Institutional India Statutory &amp; Regulatory Readiness Infrastructure</title>
+<style>${LANDING_CSS}</style>${gsiTag}
 </head>
 <body>
-<main class="wrap">
-  <header class="topbar">
-    <a class="brand" href="/">BharatStatute — SriGenMedia</a>
-    <nav class="links" aria-label="Legal and policy links">
-      <a href="#pricing">Pricing</a>
-      <a href="/faq">FAQ (44Q)</a>
-      <a href="/trust">Trust</a>
-      <a href="/terms">Terms</a>
-      <a href="/privacy">Privacy</a>
-      <a href="/refund">Refund</a>
+<header class="masthead">
+  <div class="mast-in topbar">
+    <a class="brand" href="/">
+      ${SEAL_SVG}
+      <span><span class="brand-t">BharatStatute</span><span class="brand-s">SriGen Media · Statutory Infrastructure</span></span>
+    </a>
+    <nav class="links" aria-label="Primary and institutional navigation">
+      <a href="/diagnostic">Readiness Diagnostic</a>
+      <a href="#sectors">Regulated Sectors</a>
+      <a href="#pricing">Licensing</a>
+      <a href="/faq">FAQ</a>
+      <a href="/trust">Trust &amp; Receipts</a>
+      <a href="/docs">API Spec</a>
       <a href="/contact">Contact</a>
     </nav>
-  </header>
-  <section class="hero">
-    <h1>Deterministic Indian Statutory MCP Oracle</h1>
-    <p>DPDP Act 2023 &amp; Rules 2025, CERT-In 6h vs 72h breach deadlines, 22-language consent validation, GST 18% / 0% LUT, and FEMA 23(R)/2026-RB EDF verification over OAuth 2.1 MCP.</p>
-    <div class="banner" role="status">
-      <div><strong>Paid MCP Cockpit Locked:</strong> Live <code>tools/call</code> execution requires an OAuth 2.1 Bearer token (RFC 8707 audience <code>https://statute.srigenmedia.com/mcp</code>) and an active subscription entitlement.</div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap">
-        <a class="cta" href="/diagnostic">Run Free May 2027 Readiness Diagnostic</a>
-        <a class="cta-sec" href="/.well-known/oauth-protected-resource">OAuth Resource Metadata</a>
+  </div>
+  <div class="mast-in meta-bar">
+    <span>RULEPACK ANCHOR: GENESIS_0000</span>
+    <span>ZERO-PII STATELESS EDGE (APAC)</span>
+    <span>INDIA GAZETTE VERIFIED</span>
+    <span>SAC 998315 · FEMA P0802 LUT</span>
+  </div>
+</header>
+<main class="wrap">
+  <section class="hero" aria-label="Institutional overview">
+    <div>
+      <div class="kicker">DPDP Rules Tranche 2 Live · Full Fiduciary Enforcement 13 May 2027</div>
+      <h1>Audit-Grade Indian Statutory Readiness for Financial &amp; Compliance Teams</h1>
+      <p class="lead">Deterministic regulatory evaluation for RBI/SEBI/IRDAI regulated entities, law firms, CA/CS practices, and global capability centres — verifying DPDP 2025 notice parity, parallel 6-hour CERT-In vs. 72-hour DPBI breach clocks, G.S.R. 120(E) AI SGI rules, and FEMA Unified EDF with <strong>zero customer PII ingested and zero code installs</strong>.</p>
+      <div class="hero-actions">
+        <a class="cta" href="/diagnostic">Run Free Zero-PII Statutory Diagnostic</a>
+        <a class="cta-sec" href="mailto:srikant@srigenmedia.com?subject=BharatStatute%20Institutional%20Walkthrough%20%26%20GST%20Invoice">Book 15-Min Walkthrough / Request GST Invoice</a>
       </div>
     </div>
+    <aside class="ledger-box" aria-label="Tracked Gazette instruments">
+      <div class="ledger-head"><span>ACTIVE GAZETTE REGISTER</span><span>INDIA STATUTORY</span></div>
+      ${instrumentRows}
+    </aside>
   </section>
-  <section class="auth-bar" aria-label="Self-serve sign-in and checkout">
+  <section class="assurance" aria-label="Procurement and security assurances">
+    ${assuranceCards}
+  </section>
+  <div class="section-head" id="sectors">
+    <h2>Built for Banking, Financial &amp; Compliance Agencies</h2>
+    <span class="sub">Deterministic statutory rules backed by offline-verifiable SHA-256 audit hashes</span>
+  </div>
+  <section class="sector-grid" aria-label="Institutional sector use cases">
+    ${sectorCards}
+  </section>
+  <div class="section-head" id="pricing">
+    <h2>Institutional Pilots &amp; Workspace Licensing</h2>
+    <span class="sub">Domestic INR (18% GST · SAC 998315) or Export USD (0% LUT · FEMA P0802)</span>
+  </div>
+  <section aria-label="Subscription tiers" class="grid">
+    ${tierCards}
+  </section>
+  <section class="auth-bar" aria-label="Workspace sign-in and online checkout">
     <div class="auth-row">
+      <div>
+        <strong>Online Workspace Sign-In &amp; Activation</strong>
+        <div id="auth-status" class="sub" role="status">Sign in with Google Workspace to activate a pilot or subscription online — or request a Pro-Forma GST Invoice (PO / NEFT) above with zero sign-in required.</div>
+      </div>
       <div id="google-signin-btn" data-client-id="${escapeAttr(safeClientId)}"></div>
     </div>
-    <div id="auth-status" class="sub" role="status">Sign in with Google to verify your identity, mint an RFC 8707 Bearer token, and start checkout.</div>
     <div id="checkout-link-row" class="sub" hidden></div>
     <pre id="session-out" hidden></pre>
   </section>
-  <section id="pricing" aria-label="Subscription tiers" class="grid">
-    ${tierCards}
+  <section class="dev-strip" aria-label="Engineering and API resources">
+    <span><strong>For InfoSec, AppSec &amp; Engineering Teams:</strong> Integrate statutory gates into CI, APIs, or consent banners.</span>
+    <div class="dev-links">
+      <a href="/docs">OpenAPI 3.1 Docs</a>
+      <a href="/consent-embed">22-Language Consent Embed</a>
+      <a href="/pqc">PQC TLS Readiness</a>
+      <a href="/.well-known/oauth-protected-resource">MCP &amp; OAuth Metadata</a>
+    </div>
   </section>
   <footer>
-    <span>SriGenMedia, Bengaluru, India | <a href="mailto:srikant@srigenmedia.com">srikant@srigenmedia.com</a></span>
-    <span>Deterministic statutory engineering oracle — not formal legal counsel.</span>
+    <span>SriGen Media, Bengaluru, India · <a href="mailto:srikant@srigenmedia.com">srikant@srigenmedia.com</a> · <a href="/terms">Terms</a> · <a href="/privacy">Privacy</a> · <a href="/refund">Refund</a></span>
+    <span>Zero customer PII ingested (Cloudflare Edge · APAC D1). Deterministic statutory engineering oracle — not formal legal counsel.</span>
   </footer>
 </main>
 <script>
@@ -133,14 +186,14 @@ footer{margin-top:24px;padding-top:14px;border-top:1px solid #E0E2E0;font-size:1
         var r=await fetch("/api/v1/billing/entitlement",{headers:{authorization:"Bearer "+token}});
         if(!r.ok)return;
         var d=await r.json();
-        if(d&&d.entitlement&&d.entitlement.status==="active"){stopPoll();setCheckoutLink("");show("Subscription active (webhook verified). Copy your RFC 8707 Bearer token below.",{token:token,entitlement:d.entitlement});}
+        if(d&&d.entitlement&&d.entitlement.status==="active"){stopPoll();setCheckoutLink("");show("Subscription active (webhook verified). Copy your workspace access token below.",{token:token,entitlement:d.entitlement});}
       }catch{}
     },5000);
   }
   function saveSession(d){
     session=d;
     if(d&&typeof d.owner_copilot_src==="string"&&d.owner_copilot_src.indexOf("/")===0&&d.token){window.__bsOwnerToken=d.token;if(!document.querySelector('script[src="'+d.owner_copilot_src+'"]')){var sc=document.createElement("script");sc.defer=true;sc.src=d.owner_copilot_src;document.head.appendChild(sc);}}
-    show("Authenticated "+d.tenant_id+" (entitlement: "+d.status+", active: "+String(d.active)+"). Select a tier below to start hosted checkout.",d);
+    show("Signed in as "+d.tenant_id+" (status: "+d.status+", active: "+String(d.active)+"). Choose a tier above to open hosted checkout.",d);
     return d;
   }
   async function postJson(url,body,token,extraHeaders){
@@ -155,7 +208,7 @@ footer{margin-top:24px;padding-top:14px;border-top:1px solid #E0E2E0;font-size:1
   document.querySelectorAll(".sub-btn").forEach(function(btn){
     btn.addEventListener("click",async function(){
       try{
-        if(!session){show("Sign in with Google above before starting subscription checkout.");return;}
+        if(!session){show("Sign in with Google below before starting online subscription checkout, or request a Pro-Forma GST Invoice directly.");return;}
         var activeSession=session;
         var tierId=btn.getAttribute("data-tier"),rail=btn.getAttribute("data-rail");
         var currency=rail==="razorpay"?"INR":"USD";
@@ -165,14 +218,14 @@ footer{margin-top:24px;padding-top:14px;border-top:1px solid #E0E2E0;font-size:1
           setCheckoutLink(chk.checkout_url);
           window.open(chk.checkout_url,"_blank","noopener,noreferrer");
           startPoll(activeSession.token);
-          show("Pending Payment Verification via "+rail+" ("+currency+"). Complete checkout in the opened window — access activates only after webhook confirmation.",chk);
+          show("Pending payment verification via "+rail+" ("+currency+"). Complete checkout in the opened tab — access activates after webhook confirmation.",chk);
         }else{throw new Error("MISSING_CHECKOUT_URL");}
       }catch(err){show("Checkout failed: "+err.message);}
     });
   });
   var qs=new URLSearchParams(window.location.search||"");
-  if(qs.get("checkout")==="success"){show("Checkout returned — waiting for gateway webhook confirmation before activating entitlement.");}
-  else if(qs.get("checkout")==="cancelled"){show("Checkout cancelled before payment capture. No entitlement was changed.");}
+  if(qs.get("checkout")==="success"){show("Checkout returned — waiting for gateway webhook confirmation before activating workspace.");}
+  else if(qs.get("checkout")==="cancelled"){show("Checkout cancelled before payment capture. No workspace entitlement was changed.");}
   var clientId=gBtn.getAttribute("data-client-id")||"";
   function initGoogle(){
     if(!clientId||!window.google||!window.google.accounts||!window.google.accounts.id)return false;

@@ -3,6 +3,7 @@ import {
   UI_CONSENT_EDF_RESOURCE_URI,
 } from "../../edge/src/mcp/uiResources.js";
 import { type ToolName } from "./guardTypes.js";
+import { EXTENDED_TOOL_CATALOG } from "./toolCatalogExtended.js";
 
 export type JsonSchemaProperty = {
   readonly type: "string" | "boolean" | "integer" | "array";
@@ -170,6 +171,7 @@ export const TOOL_CATALOG: readonly ToolDefinition[] = [
       },
     },
   },
+  ...EXTENDED_TOOL_CATALOG,
 ];
 
 export function findToolDefinition(name: string): ToolDefinition | undefined {

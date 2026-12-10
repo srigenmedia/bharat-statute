@@ -1,6 +1,9 @@
+import { GENESIS_RULEPACK_ANCHOR } from "../../src/domain/aiLifecycleCatalog.js";
+import { type AiLifecycleComplianceInput, computeRulepackProvenanceHash, evaluateAiLifecycleCompliance } from "../../src/domain/aiLifecycleRules.js";
 import { computeBreachDeadlines } from "../../src/domain/breachDeadlines.js";
 import { validateConsentNotice } from "../../src/domain/consentNotice.js";
 import { evaluateDpdpObligations } from "../../src/domain/dpdpObligations.js";
+import { type DpdpPrelaunchInput, evaluateDpdpPrelaunch } from "../../src/domain/dpdpPrelaunchRules.js";
 import { validateExportEdfGst } from "../../src/domain/exportEdfGst.js";
 import {
   ADVISORY_DISCLAIMER,
@@ -40,6 +43,8 @@ const STATUTE_ROUTES: Readonly<Record<string, StatuteRouteSpec>> = {
   "/api/v1/statute/breach": { toolName: "statute_compute_breach_deadlines", evaluate: (a) => computeBreachDeadlines(a as unknown as BreachDeadlinesInput) },
   "/api/v1/statute/consent": { toolName: "statute_validate_consent_notice", evaluate: (a) => validateConsentNotice(a as unknown as ConsentNoticeInput) },
   "/api/v1/statute/edf": { toolName: "statute_validate_export_edf_gst", evaluate: (a) => validateExportEdfGst(a as unknown as ExportEdfGstInput) },
+  "/api/v1/statute/ai-lifecycle": { toolName: "statute_evaluate_ai_lifecycle", evaluate: (a) => evaluateAiLifecycleCompliance(a as unknown as AiLifecycleComplianceInput) },
+  "/api/v1/statute/prelaunch": { toolName: "statute_dpdp_prelaunch_check", evaluate: (a) => evaluateDpdpPrelaunch(a as unknown as DpdpPrelaunchInput) },
 };
 
 function scanPiiDeep(value: unknown): GuardFailure | null {
@@ -99,14 +104,18 @@ export async function handleStatuteRestRoute(req: Request, env: StatuteRestEnv, 
     });
     return jsonOk({
       rulepack_version: RULEPACK_VERSION,
+      genesis_anchor: GENESIS_RULEPACK_ANCHOR,
+      catalog_provenance_sha256: computeRulepackProvenanceHash(),
       advisory_disclaimer: ADVISORY_DISCLAIMER,
       verify_endpoint: `${origin}/api/v1/verify-receipt`,
       effective_milestones: sample.result.anchor_milestones,
       active_statutes: [
-        "DPDP Act 2023 & DPDP Rules 2025 (G.S.R. 846(E), S.O. 5458(E))",
-        "CERT-In Directions 2022 (6-hour breach reporting, 180-day ICT log retention)",
+        "DPDP Act 2023 & DPDP Rules 2025 (G.S.R. 843(E) 13 Nov 2025, G.S.R. 846(E), G.S.R. 892(E) 11 Dec 2025, S.O. 5458(E) 05 Oct 2026)",
+        "IT Intermediary Rules 2026 SGI & Deepfakes (G.S.R. 120(E) 10 Feb 2026; eff. 20 Feb 2026)",
+        "CERT-In Directions 2022 & Jan Vishwas Act 2023 Sec 70B(7) (6h breach, 180d ICT logs, INR 1 Cr)",
         "IT Act Section 43A & 2011 SPDI Rules (interim active until 2027-05-13)",
-        "FEMA 23(R)/(2)/2026-RB Export Declaration Form (EDF) & GST Form RFD-11 LUT",
+        "FEMA 23(R)/(2)/2026-RB Unified Export Declaration Form (EDF) & GST Form RFD-11 LUT",
+        "Regulation (EU) 2024/1689 Art. 50 & Regulation (EU) 2026/1744 Digital Omnibus (Foreign Crosswalk)",
       ],
       tools: TOOL_CATALOG.map((t) => ({ name: t.name, title: t.title })),
     });

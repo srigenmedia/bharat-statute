@@ -63,7 +63,7 @@ describe("BharatStatute 44-Question & METR Q4 2026 Enterprise Remediation", () =
     expect(postMayEnv.result.parallel_filing_required).toBe(false);
   });
 
-  it("flags Rule 10(2) disability lawful guardian gaps & cites S.O. 5458(E)", () => {
+  it("flags Rule 11 disability lawful guardian gaps & cites S.O. 5458(E)", () => {
     const env = validateConsentNotice({
       itemized_personal_data_categories: ["health_metric"],
       specific_purposes: ["patient_portal"],
