@@ -6,17 +6,26 @@ export type GoogleOidcResult =
   | { readonly ok: true; readonly email: string }
   | { readonly ok: false; readonly error: "INVALID_GOOGLE_TOKEN" | "GOOGLE_TOKEN_UNVERIFIED" };
 
-type GoogleRsaJwk = {
+type GoogleJwk = {
   readonly kid?: unknown;
   readonly kty?: unknown;
   readonly use?: unknown;
   readonly alg?: unknown;
   readonly n?: unknown;
   readonly e?: unknown;
+  readonly crv?: unknown;
+  readonly x?: unknown;
+  readonly y?: unknown;
 };
 
+type SupportedAlg = "RS256" | "ES384";
+
+type MatchedJwk =
+  | { readonly alg: "RS256"; readonly n: string; readonly e: string }
+  | { readonly alg: "ES384"; readonly x: string; readonly y: string };
+
 type JwksCacheEntry = {
-  readonly keys: readonly GoogleRsaJwk[];
+  readonly keys: readonly GoogleJwk[];
   readonly expiresAtSec: number;
 };
 
@@ -64,19 +73,37 @@ function parseCacheTtlSeconds(cacheControl: string | null): number {
   return Math.min(parsed, MAX_JWKS_TTL_SEC);
 }
 
-function findMatchingRsaJwk(keys: readonly GoogleRsaJwk[], kid: string): (GoogleRsaJwk & { readonly n: string; readonly e: string }) | null {
+function parseSupportedAlg(alg: unknown): SupportedAlg | null {
+  // pqc-waiver(2026-12-07..2027-06-30): Google OIDC JWKS upstream currently issues RS256
+  if (alg === "RS256" || alg === "ES384") return alg;
+  return null;
+}
+
+function findMatchingJwk(keys: readonly GoogleJwk[], kid: string, alg: SupportedAlg): MatchedJwk | null {
   for (const key of keys) {
+    if (key.kid !== kid || (key.use !== undefined && key.use !== "sig")) continue;
     if (
-      key.kid === kid &&
+      alg === "RS256" &&
       key.kty === "RSA" &&
-      (key.use === undefined || key.use === "sig") &&
       (key.alg === undefined || key.alg === "RS256") &&
       typeof key.n === "string" &&
       key.n.length > 0 &&
       typeof key.e === "string" &&
       key.e.length > 0
     ) {
-      return key as GoogleRsaJwk & { readonly n: string; readonly e: string };
+      return { alg: "RS256", n: key.n, e: key.e };
+    }
+    if (
+      alg === "ES384" &&
+      key.kty === "EC" &&
+      key.crv === "P-384" &&
+      (key.alg === undefined || key.alg === "ES384") &&
+      typeof key.x === "string" &&
+      key.x.length > 0 &&
+      typeof key.y === "string" &&
+      key.y.length > 0
+    ) {
+      return { alg: "ES384", x: key.x, y: key.y };
     }
   }
   return null;
@@ -85,7 +112,7 @@ function findMatchingRsaJwk(keys: readonly GoogleRsaJwk[], kid: string): (Google
 async function fetchGoogleJwks(
   fetchFn: GoogleOidcFetchLike,
   nowEpochSec: number,
-): Promise<readonly GoogleRsaJwk[] | null> {
+): Promise<readonly GoogleJwk[] | null> {
   let res: Response;
   try {
     res = await fetchFn(GOOGLE_JWKS_URL, { method: "GET" });
@@ -103,7 +130,7 @@ async function fetchGoogleJwks(
   const rawKeys = (parsed as { readonly keys?: unknown }).keys;
   if (!Array.isArray(rawKeys)) return null;
   const keys = rawKeys.filter(
-    (item): item is GoogleRsaJwk => item !== null && typeof item === "object" && !Array.isArray(item),
+    (item): item is GoogleJwk => item !== null && typeof item === "object" && !Array.isArray(item),
   );
   const ttlSec = parseCacheTtlSeconds(res.headers.get("cache-control"));
   if (ttlSec > 0) {
@@ -116,16 +143,40 @@ async function fetchGoogleJwks(
 
 async function resolveSigningJwk(
   kid: string,
+  alg: SupportedAlg,
   nowEpochSec: number,
   fetchFn: GoogleOidcFetchLike,
-): Promise<(GoogleRsaJwk & { readonly n: string; readonly e: string }) | null> {
+): Promise<MatchedJwk | null> {
   const cached = jwksCache.get(fetchFn);
   if (cached && nowEpochSec < cached.expiresAtSec) {
-    const hit = findMatchingRsaJwk(cached.keys, kid);
+    const hit = findMatchingJwk(cached.keys, kid, alg);
     if (hit) return hit;
   }
   const freshKeys = await fetchGoogleJwks(fetchFn, nowEpochSec);
-  return freshKeys ? findMatchingRsaJwk(freshKeys, kid) : null;
+  return freshKeys ? findMatchingJwk(freshKeys, kid, alg) : null;
+}
+
+async function verifyJwkSignature(jwk: MatchedJwk, sigBytes: Uint8Array, signingInputBytes: Uint8Array): Promise<boolean> {
+  const sig = Uint8Array.from(sigBytes);
+  const msg = Uint8Array.from(signingInputBytes);
+  if (jwk.alg === "RS256") {
+    const key = await crypto.subtle.importKey(
+      "jwk",
+      { kty: "RSA", n: jwk.n, e: jwk.e, alg: "RS256", ext: true },
+      { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" },
+      false,
+      ["verify"],
+    );
+    return crypto.subtle.verify("RSASSA-PKCS1-v1_5", key, sig, msg);
+  }
+  const key = await crypto.subtle.importKey(
+    "jwk",
+    { kty: "EC", crv: "P-384", x: jwk.x, y: jwk.y, ext: true },
+    { name: "ECDSA", namedCurve: "P-384" },
+    false,
+    ["verify"],
+  );
+  return crypto.subtle.verify({ name: "ECDSA", hash: "SHA-384" }, key, sig, msg);
 }
 
 function isValidEmail(value: unknown): value is string {
@@ -154,30 +205,19 @@ export async function verifyGoogleOidcToken(
     return { ok: false, error: "INVALID_GOOGLE_TOKEN" };
   }
   const [header, claims] = [parseJsonRecord(headerBytes), parseJsonRecord(payloadBytes)];
-  if (!header || !claims || header.alg !== "RS256" || typeof header.kid !== "string" || header.kid.length === 0) {
+  const alg = header ? parseSupportedAlg(header.alg) : null;
+  if (!header || !claims || !alg || typeof header.kid !== "string" || header.kid.length === 0) {
     return { ok: false, error: "INVALID_GOOGLE_TOKEN" };
   }
 
-  const jwk = await resolveSigningJwk(header.kid, nowEpochSec, fetchFn);
+  const jwk = await resolveSigningJwk(header.kid, alg, nowEpochSec, fetchFn);
   if (!jwk) {
     return { ok: false, error: "INVALID_GOOGLE_TOKEN" };
   }
 
   let signatureValid = false;
   try {
-    const publicKey = await crypto.subtle.importKey(
-      "jwk",
-      { kty: "RSA", n: jwk.n, e: jwk.e, alg: "RS256", ext: true },
-      { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" },
-      false,
-      ["verify"],
-    );
-    signatureValid = await crypto.subtle.verify(
-      "RSASSA-PKCS1-v1_5",
-      publicKey,
-      Uint8Array.from(sigBytes),
-      Uint8Array.from(TEXT_ENCODER.encode(`${hSeg}.${pSeg}`)),
-    );
+    signatureValid = await verifyJwkSignature(jwk, sigBytes, TEXT_ENCODER.encode(`${hSeg}.${pSeg}`));
   } catch {
     signatureValid = false;
   }
