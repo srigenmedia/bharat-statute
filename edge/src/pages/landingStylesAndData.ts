@@ -16,7 +16,7 @@ export const TIER_COPY: Readonly<Record<StatuteTierId, { readonly badge: string;
   fiduciary_core: {
     badge: "Core Governance",
     summary:
-      "Continuous statutory validation, REST & MCP automation, and 22 Eighth Schedule notice parity for FinTech, lending, and payment teams.",
+      "Continuous 6-engine statutory validation (DPDP, CERT-In, AI SGI, Pre-Launch RLS, FEMA EDF), REST & MCP automation, and 22-language notice parity.",
   },
   starter_ca: {
     badge: "Compliance & Advisory",
@@ -65,22 +65,42 @@ export const SECTOR_CARDS = [
   {
     code: "RBI REGULATED ENTITIES",
     title: "Banks, NBFCs & Payment Aggregators",
-    body: "Align parallel 6-hour CERT-In vs. 72-hour DPBI breach clocks, 180-day India ICT log retention + NIC/NPL NTP sync, and Consent Manager boundaries without touching customer PII.",
+    body: "Align parallel 6-hour CERT-In, RBI CSITE/DAKSH, and 72-hour DPBI breach clocks, 180-day India ICT log retention + NIC/NPL NTP sync, and Consent Manager boundaries without touching customer PII.",
   },
   {
     code: "SEBI & IRDAI INTERMEDIARIES",
     title: "Brokers, WealthTech, AIFs & Insurers",
-    body: "Verify public privacy notices, guardian consent gates, 22-language notice parity, and deterministic gap backlogs mapped verbatim to Indian Official Gazette notifications.",
+    body: "Verify public privacy notices, SEBI CSCRF 6h clocks, Rule 10/11 guardian gates, 22-language notice parity, and deterministic gap backlogs mapped verbatim to Indian Official Gazette notifications.",
   },
   {
     code: "LEGAL, CA/CS & VDPO DESKS",
     title: "Compliance & Audit Advisory Agencies",
-    body: "Generate offline-verifiable SHA-256 determination receipts for every client engagement so historical audit proofs remain permanently verifiable across rulepack upgrades.",
+    body: "Run repeatable multi-client checks across all 6 statutory engines with offline-verifiable SHA-256 receipts (GENESIS_0000) that remain permanently verifiable across future rulepack upgrades.",
   },
   {
     code: "GLOBAL CAPABILITY CENTRES",
-    title: "Regulated GCCs & Export Treasury",
-    body: "Automate FEMA 23(R)/2026-RB Unified EDF checks (P0802 / P0807), GST Form RFD-11 LUT treatment, and DPDP extraterritorial obligations across cross-border billing.",
+    title: "Regulated GCCs & Export SaaS Treasury",
+    body: "Automate FEMA 23(R)/(2)/2026-RB Unified EDF checks (P0802 / P0807, INR 10L deemed-EDF), GST Form RFD-11 LUT treatment, and DPDP Section 3(b) extraterritorial obligations across cross-border billing.",
+  },
+  {
+    code: "B2B SAAS & AI PLATFORMS",
+    title: "AI-Native SaaS & Synthetic Media (SGI)",
+    body: "Enforce MeitY G.S.R. 120(E) AI labelling & 3-hour unlawful SGI takedown readiness, stack-aware DB/RLS pre-launch gates (Postgres, Supabase, D1, Mongo, Firebase), and EU AI Act 2026/1744 crosswalks.",
+  },
+  {
+    code: "EDTECH, HEALTHTECH & CARE",
+    title: "Minors (<18), Health & PwD Platforms",
+    body: "Validate Rule 10(1) verifiable parental consent, Rule 11 Persons-with-Disability lawful guardian flows, Fourth Schedule exemptions, zero minor tracking/ads, and 22-language /consent.js banners.",
+  },
+  {
+    code: "E-COMMERCE, GAMING & SOCIAL",
+    title: "Consumer Platforms & Large Fiduciaries",
+    body: "Gate Rule 8(2) Third Schedule 48-hour pre-erasure notices (>=2 Cr e-commerce/social, >=50L gaming), Section 8(7) processor deletion cascades, 1-click withdrawal parity, and SDF DPIA readiness.",
+  },
+  {
+    code: "VC FUNDS & PRE-IPO DILIGENCE",
+    title: "Venture Portfolios & Investor Data Rooms",
+    body: "Offer founders zero-PII 60-second readiness diagnostics benchmarked against an Indian cohort and hand institutional auditors independent POST /api/v1/verify-receipt cryptographic proofs.",
   },
 ] as const;
 

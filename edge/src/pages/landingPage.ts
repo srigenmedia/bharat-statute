@@ -92,7 +92,7 @@ export function renderLandingPageHtml(googleClientId = ""): string {
     </a>
     <nav class="links" aria-label="Primary and institutional navigation">
       <a href="/diagnostic">Readiness Diagnostic</a>
-      <a href="#sectors">Regulated Sectors</a>
+      <a href="#sectors">Applicable Sectors</a>
       <a href="#pricing">Licensing</a>
       <a href="/faq">FAQ</a>
       <a href="/trust">Trust &amp; Receipts</a>
@@ -111,8 +111,8 @@ export function renderLandingPageHtml(googleClientId = ""): string {
   <section class="hero" aria-label="Institutional overview">
     <div>
       <div class="kicker">DPDP Rules Tranche 2 Live · Full Fiduciary Enforcement 13 May 2027</div>
-      <h1>Audit-Grade Indian Statutory Readiness for Financial &amp; Compliance Teams</h1>
-      <p class="lead">Deterministic regulatory evaluation for RBI/SEBI/IRDAI regulated entities, law firms, CA/CS practices, and global capability centres — verifying DPDP 2025 notice parity, parallel 6-hour CERT-In vs. 72-hour DPBI breach clocks, G.S.R. 120(E) AI SGI rules, and FEMA Unified EDF with <strong>zero customer PII ingested and zero code installs</strong>.</p>
+      <h1>Audit-Grade Indian Statutory Readiness for Financial, Enterprise &amp; Digital Teams</h1>
+      <p class="lead">Deterministic regulatory evaluation for RBI/SEBI/IRDAI regulated entities, law firms, CA/CS desks, GCCs, AI-native SaaS, HealthTech/EdTech, consumer platforms, and VC portfolios — verifying DPDP 2025 notice &amp; DB/RLS readiness, parallel 6-hour CERT-In vs. 72-hour DPBI clocks, G.S.R. 120(E) AI SGI rules, and FEMA Unified EDF with <strong>zero customer PII ingested and zero code installs</strong>.</p>
       <div class="hero-actions">
         <a class="cta" href="/diagnostic">Run Free Zero-PII Statutory Diagnostic</a>
         <a class="cta-sec" href="mailto:srikant@srigenmedia.com?subject=BharatStatute%20Institutional%20Walkthrough%20%26%20GST%20Invoice">Book 15-Min Walkthrough / Request GST Invoice</a>
@@ -127,8 +127,8 @@ export function renderLandingPageHtml(googleClientId = ""): string {
     ${assuranceCards}
   </section>
   <div class="section-head" id="sectors">
-    <h2>Built for Banking, Financial &amp; Compliance Agencies</h2>
-    <span class="sub">Deterministic statutory rules backed by offline-verifiable SHA-256 audit hashes</span>
+    <h2>Built for Regulated Financial, Compliance &amp; Digital Sectors</h2>
+    <span class="sub">8 applicable domains · 6 deterministic statutory engines backed by offline-verifiable SHA-256 receipts</span>
   </div>
   <section class="sector-grid" aria-label="Institutional sector use cases">
     ${sectorCards}
