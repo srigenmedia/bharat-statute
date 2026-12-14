@@ -1,0 +1,25 @@
+{
+    "schema_version":  "1.0.0",
+    "anchor":  "GENESIS_0000",
+    "generated_utc":  "2026-12-13T13:10:25Z",
+    "skills":  [
+                   {
+                       "name":  "bharatstatute-domain-icp-mapper",
+                       "description":  "Maps the 8 BharatStatute sectors to statutory triggers and web/git search dorks. Supports --selftest.",
+                       "selftest":  "scripts/selftest.ps1",
+                       "max_loc":  250
+                   },
+                   {
+                       "name":  "bharatstatute-web-policy-scanner",
+                       "description":  "Audits public web touchpoints (/privacy, /terms, /security, /consent.js) for DPDP 2025, 22-language parity, CERT-In, and G.S.R. 120(E) SGI gaps without ingesting PII. Supports --selftest.",
+                       "selftest":  "scripts/selftest.ps1",
+                       "max_loc":  250
+                   },
+                   {
+                       "name":  "bharatstatute-git-stack-harvester",
+                       "description":  "Searches public GitHub repos/orgs for India tech stacks to identify pre-launch RLS and statutory readiness leads. Supports --selftest.",
+                       "selftest":  "scripts/selftest.ps1",
+                       "max_loc":  250
+                   }
+               ]
+}

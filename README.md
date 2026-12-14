@@ -19,3 +19,4 @@ Deterministic statutory engineering oracle for Indian Digital Personal Data Prot
 npm install
 npm run pr-gate
 ```
+`n<a href="https://mcprush.com/to/bharat-statute-mcp"><img width="380" height="200" src="https://mcprush.com/badge/bharat-statute-mcp/card.svg" alt="bharat-statute MCP server" loading="lazy" /></a>`n

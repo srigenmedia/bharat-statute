@@ -1,0 +1,2 @@
+{"seq":0,"event":"GENESIS_ANCHOR","prev_hash":"GENESIS_0000","payload_sha256":"ebe4d206fd2f8cc6406715e4be7bede2eda56f2770ff50bf89dcfec5f0d91b3a","chain_hash":"GENESIS_0000","utc":"2026-12-13T13:29:30.2523226Z"}
+{"seq":1,"event":"STAGE1_SECTOR_BATCH","prev_hash":"GENESIS_0000","payload_sha256":"3aa6bcd984aed9719e5ba4f42ed7b44a80ee94e955da2168983fea186492c474","chain_hash":"ee16abfb310c333122351d0ffb30b7d15ccf2ccc64bda7d663487d81c9b96546","utc":"2026-12-13T13:31:08.1896165Z","sector_id":1,"lead_count":8}

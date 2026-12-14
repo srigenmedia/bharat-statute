@@ -33,6 +33,7 @@ import { handleOwnerCopilotScript, injectOwnerCopilotTag } from "./ownerCopilotA
 export type WorkerEnv = {
   readonly STATUTE_DB: D1DatabaseLike;
   readonly X402_CRYPTO_ENABLED?: string;
+  readonly PUBLIC_MCP_FREE_TIER?: string;
   readonly CANONICAL_RESOURCE_URI?: string;
   readonly OVERAGE_402_PORTAL_URL?: string;
   readonly OAUTH_JWT_SECRET?: string;
@@ -58,7 +59,7 @@ export type WorkerDeps = {
   readonly tokenVerifier?: TokenVerifier;
 };
 
-const DISCOVERY_METHODS = new Set(["initialize", "tools/list", "resources/list", "resources/read", "prompts/list"]);
+const DISCOVERY_METHODS = new Set(["initialize", "tools/list", "resources/list", "resources/read", "prompts/list", "notifications/initialized", "resources/templates/list", "ping"]);
 const PUBLIC_AUTH_CONTEXT: AuthContext = { subject_id: "public-discovery", tenant_id: "public", scopes: [] };
 
 function withSecurityHeaders(response: Response): Response {
@@ -211,6 +212,9 @@ async function routeRequest(request: Request, env: WorkerEnv, deps: WorkerDeps, 
 
     if (DISCOVERY_METHODS.has(rpcReq.method)) {
       return jsonResponse(handleJsonRpcRequest(rpcReq, PUBLIC_AUTH_CONTEXT, ports));
+    }
+    if (!request.headers.get("authorization")?.trim() && env.PUBLIC_MCP_FREE_TIER === "true" && rpcReq.method === "tools/call") {
+      return jsonResponse(handleJsonRpcRequest(rpcReq, { subject_id: "public-free", tenant_id: "public", scopes: ["statute:read"] }, ports));
     }
     const authRes = await verifyApiKeyOrSessionBearer(request, env, { verifier, nowEpochSec, requestId });
     if (!authRes.ok) return authRes.response;

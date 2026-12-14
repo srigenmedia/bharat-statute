@@ -133,6 +133,7 @@ export function handleJsonRpcRequest(
         protocolVersion: "2025-03-26",
         capabilities: { tools: {}, resources: {}, prompts: {} },
         serverInfo: { name: "bharat-statute", version: "0.1.0" },
+        instructions: "Deterministic Indian statutory compliance tools for DPDP Act 2023 & Rules 2025, CERT-In 6-hour vs DPDP 72-hour breach deadlines, and GST LUT / FEMA export rules. All tools are stateless, read-only, and zero-PII.",
       },
     };
   }
@@ -149,6 +150,8 @@ export function handleJsonRpcRequest(
     return { jsonrpc: "2.0", id: req.id, result: { contents: [content] } };
   }
   if (req.method === "prompts/list") return { jsonrpc: "2.0", id: req.id, result: { prompts: [] } };
+  if (req.method === "notifications/initialized" || req.method === "ping") return { jsonrpc: "2.0", id: req.id ?? null, result: {} };
+  if (req.method === "resources/templates/list") return { jsonrpc: "2.0", id: req.id ?? null, result: { resourceTemplates: [] } };
   if (req.method !== "tools/call") return errorResponse(req.id, -32601, `Method not found: ${req.method}`);
 
   const toolName = req.params?.name ?? "";
