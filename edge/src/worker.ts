@@ -9,6 +9,7 @@ import {
   authenticateBearerRequest, buildPaymentRequired402Response, buildProtectedResourceMetadata,
   createHs256JwtVerifier, type TokenVerifier,
 } from "./auth/oauthGuard.js";
+import { allowAnonymousMcpBurst } from "./auth/anonMcpBurst.js";
 import { handleSelfServeAuth } from "./auth/selfServeAuth.js";
 import { handleCheckoutRoute, handleGetEntitlementRoute } from "./billing/checkoutRoutes.js";
 import { createLedgerStore, type D1DatabaseLike, hashTenantRef } from "./billing/ledgerStore.js";
@@ -214,6 +215,7 @@ async function routeRequest(request: Request, env: WorkerEnv, deps: WorkerDeps, 
       return jsonResponse(handleJsonRpcRequest(rpcReq, PUBLIC_AUTH_CONTEXT, ports));
     }
     if (!request.headers.get("authorization")?.trim() && env.PUBLIC_MCP_FREE_TIER === "true" && rpcReq.method === "tools/call") {
+      if (!(await allowAnonymousMcpBurst(request))) return jsonResponse({ error: "RATE_LIMITED", detail: "Anonymous MCP burst cap exceeded." }, 429);
       return jsonResponse(handleJsonRpcRequest(rpcReq, { subject_id: "public-free", tenant_id: "public", scopes: ["statute:read"] }, ports));
     }
     const authRes = await verifyApiKeyOrSessionBearer(request, env, { verifier, nowEpochSec, requestId });
