@@ -1,15 +1,16 @@
 import { RULEPACK_VERSION } from "../../src/domain/types.js";
-import { type AuthContext, type JsonRpcRequest, handleJsonRpcRequest } from "../../src/mcp/serverAdapter.js";
+import { type AuthContext, handleJsonRpcRequest } from "../../src/mcp/serverAdapter.js";
 import { TOOL_CATALOG } from "../../src/mcp/toolCatalog.js";
 import {
   buildProblemResponse, mcpMethodNotAllowed, renderApiDocsHtml, resolveRequestId, wrapWithDxHeaders,
 } from "./apiDx.js";
 import { handleApiKeysRoute, primaryD1, verifyApiKeyOrSessionBearer } from "./apiKeysRoutes.js";
 import {
-  authenticateBearerRequest, buildPaymentRequired402Response, buildProtectedResourceMetadata,
-  createHs256JwtVerifier, type TokenVerifier,
+  authenticateBearerRequest, buildAuthorizationServerMetadata, buildPaymentRequired402Response,
+  buildProtectedResourceMetadata, createHs256JwtVerifier, type TokenVerifier,
 } from "./auth/oauthGuard.js";
-import { allowAnonymousMcpBurst } from "./auth/anonMcpBurst.js";
+import { checkAnonymousMcpBurst, rateLimited429Response } from "./auth/anonMcpBurst.js";
+import { parseBoundedJsonRpc, validateMcpTransportHeaders } from "./mcp/mcpTransportGuard.js";
 import { handleSelfServeAuth } from "./auth/selfServeAuth.js";
 import { handleCheckoutRoute, handleGetEntitlementRoute } from "./billing/checkoutRoutes.js";
 import { createLedgerStore, type D1DatabaseLike, hashTenantRef } from "./billing/ledgerStore.js";
@@ -125,6 +126,7 @@ async function routeRequest(request: Request, env: WorkerEnv, deps: WorkerDeps, 
   if (method === "GET" && (path === "/.well-known/oauth-protected-resource" || path === "/.well-known/oauth-protected-resource/mcp")) {
     return jsonResponse(buildProtectedResourceMetadata(canonicalResourceUri));
   }
+  if (method === "GET" && path === "/.well-known/oauth-authorization-server") return jsonResponse(buildAuthorizationServerMetadata(canonicalResourceUri));
   if (method === "GET" && path === "/.well-known/glama.json") {
     return jsonResponse({
       $schema: "https://glama.ai/mcp/schemas/server.json",
@@ -166,43 +168,33 @@ async function routeRequest(request: Request, env: WorkerEnv, deps: WorkerDeps, 
     if (policyRes) return policyRes;
   }
 
-  if (method === "POST" && (path === "/api/v1/webhooks/razorpay" || path === "/webhooks/razorpay")) {
-    return handleRazorpayWebhook(request, env.RAZORPAY_WEBHOOK_SECRET, ledgerStore, nowIso);
-  }
+  if (method === "POST" && (path === "/api/v1/webhooks/razorpay" || path === "/webhooks/razorpay")) return handleRazorpayWebhook(request, env.RAZORPAY_WEBHOOK_SECRET, ledgerStore, nowIso);
   if (method === "POST" && (path === "/api/v1/webhooks/paypal" || path === "/webhooks/paypal")) {
     const fetchFn: PayPalFetchLike = deps.fetchFn ?? ((input, init) => fetch(input, init));
     return handlePayPalWebhook(request, { webhookId: env.PAYPAL_WEBHOOK_ID, clientId: env.PAYPAL_CLIENT_ID, clientSecret: env.PAYPAL_CLIENT_SECRET }, ledgerStore, fetchFn, nowIso);
   }
-
   if (path === "/api/v1/billing/checkout/razorpay" && method === "POST") {
     const authRes = await authenticateBearerRequest(request, canonicalResourceUri, verifier, nowEpochSec);
-    const fetchFn: PayPalFetchLike = deps.fetchFn ?? ((input, init) => fetch(input, init));
-    return authRes.ok
-      ? handleCheckoutRoute(request, "razorpay", authRes.auth, canonicalResourceUri, env, fetchFn)
-      : authRes.response;
+    return authRes.ok ? handleCheckoutRoute(request, "razorpay", authRes.auth, canonicalResourceUri, env, deps.fetchFn ?? ((i, n) => fetch(i, n))) : authRes.response;
   }
   if (path === "/api/v1/billing/checkout/paypal" && method === "POST") {
     const authRes = await authenticateBearerRequest(request, canonicalResourceUri, verifier, nowEpochSec);
-    const fetchFn: PayPalFetchLike = deps.fetchFn ?? ((input, init) => fetch(input, init));
-    return authRes.ok
-      ? handleCheckoutRoute(request, "paypal", authRes.auth, canonicalResourceUri, env, fetchFn)
-      : authRes.response;
+    return authRes.ok ? handleCheckoutRoute(request, "paypal", authRes.auth, canonicalResourceUri, env, deps.fetchFn ?? ((i, n) => fetch(i, n))) : authRes.response;
   }
   if (path === "/api/v1/billing/entitlement" && method === "GET") {
     const authRes = await authenticateBearerRequest(request, canonicalResourceUri, verifier, nowEpochSec);
     return authRes.ok ? handleGetEntitlementRoute(request, authRes.auth, ledgerStore, overagePortalUrl, canonicalResourceUri) : authRes.response;
   }
-
-  if (path === "/mcp" && method !== "POST") {
-    return mcpMethodNotAllowed(request, origin);
-  }
+  if (path === "/mcp" && method !== "POST") return mcpMethodNotAllowed(request, origin);
   if (path === "/mcp" && method === "POST") {
-    let rpcReq: JsonRpcRequest;
-    try {
-      rpcReq = (await request.json()) as JsonRpcRequest;
-    } catch {
-      return jsonResponse({ jsonrpc: "2.0", id: null, error: { code: -32700, message: "PARSE_ERROR" } }, 400);
-    }
+    const transportErr = validateMcpTransportHeaders(request, origin);
+    if (transportErr) return transportErr;
+    const hasAuth = Boolean(request.headers.get("authorization")?.trim());
+    const preAuth = hasAuth ? await verifyApiKeyOrSessionBearer(request, env, { verifier, nowEpochSec, requestId }) : null;
+    if (preAuth && !preAuth.ok) return preAuth.response;
+    const parsed = await parseBoundedJsonRpc(request);
+    if (!parsed.ok) return parsed.response;
+    const rpcReq = parsed.rpcReq;
     const ports = {
       auth: {
         authorizeToolCall(ctx: AuthContext, _tool: string, reqTenant?: string) {
@@ -215,16 +207,17 @@ async function routeRequest(request: Request, env: WorkerEnv, deps: WorkerDeps, 
       approval: { requiresHumanApproval: (toolName: string) => toolName.startsWith("statute_admin_") },
       clock: { nowIsoUtc: () => nowIso },
     };
-
-    if (rpcReq.method.startsWith("notifications/")) return new Response(null, { status: 202 });
-    if (DISCOVERY_METHODS.has(rpcReq.method)) {
-      return jsonResponse(handleJsonRpcRequest(rpcReq, PUBLIC_AUTH_CONTEXT, ports));
+    const isFreePublic = rpcReq.method.startsWith("notifications/") || DISCOVERY_METHODS.has(rpcReq.method) || (env.PUBLIC_MCP_FREE_TIER === "true" && rpcReq.method === "tools/call");
+    if (!hasAuth && isFreePublic) {
+      const burst = await checkAnonymousMcpBurst(request);
+      if (!burst.allowed) return rateLimited429Response(burst.retryAfterSec);
     }
-    if (!request.headers.get("authorization")?.trim() && env.PUBLIC_MCP_FREE_TIER === "true" && rpcReq.method === "tools/call") {
-      if (!(await allowAnonymousMcpBurst(request))) return jsonResponse({ error: "RATE_LIMITED", detail: "Anonymous MCP burst cap exceeded." }, 429);
+    if (rpcReq.method.startsWith("notifications/")) return new Response(null, { status: 202 });
+    if (DISCOVERY_METHODS.has(rpcReq.method)) return jsonResponse(handleJsonRpcRequest(rpcReq, preAuth ? preAuth.auth : PUBLIC_AUTH_CONTEXT, ports));
+    if (!hasAuth && env.PUBLIC_MCP_FREE_TIER === "true" && rpcReq.method === "tools/call") {
       return jsonResponse(handleJsonRpcRequest(rpcReq, { subject_id: "public-free", tenant_id: "public", scopes: ["statute:read"] }, ports));
     }
-    const authRes = await verifyApiKeyOrSessionBearer(request, env, { verifier, nowEpochSec, requestId });
+    const authRes = preAuth ?? await verifyApiKeyOrSessionBearer(request, env, { verifier, nowEpochSec, requestId });
     if (!authRes.ok) return authRes.response;
 
     if (rpcReq.method === "tools/call") {

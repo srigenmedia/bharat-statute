@@ -4,8 +4,22 @@ import { STATUTE_TIER_ORDER } from "../billing/skuCatalog.js";
 
 export type ProtectedResourceMetadata = {
   readonly resource: string;
+  readonly authorization_servers: readonly [string];
   readonly bearer_methods_supported: readonly ["header"];
   readonly scopes_supported: readonly ["statute:read"];
+  readonly client_id_metadata_document_supported: true;
+};
+
+export type AuthorizationServerMetadata = {
+  readonly issuer: string;
+  readonly authorization_endpoint: string;
+  readonly token_endpoint: string;
+  readonly response_types_supported: readonly ["code"];
+  readonly grant_types_supported: readonly ["authorization_code"];
+  readonly code_challenge_methods_supported: readonly ["S256"];
+  readonly token_endpoint_auth_methods_supported: readonly ["none"];
+  readonly scopes_supported: readonly ["statute:read"];
+  readonly authorization_response_iss_parameter_supported: true;
   readonly client_id_metadata_document_supported: true;
 };
 
@@ -100,8 +114,25 @@ export function createHs256JwtVerifier(secret: string | undefined): TokenVerifie
 export function buildProtectedResourceMetadata(canonicalResourceUri: string): ProtectedResourceMetadata {
   return {
     resource: canonicalResourceUri,
+    authorization_servers: [new URL(canonicalResourceUri).origin],
     bearer_methods_supported: ["header"],
     scopes_supported: ["statute:read"],
+    client_id_metadata_document_supported: true,
+  };
+}
+
+export function buildAuthorizationServerMetadata(canonicalResourceUri: string): AuthorizationServerMetadata {
+  const origin = new URL(canonicalResourceUri).origin;
+  return {
+    issuer: origin,
+    authorization_endpoint: `${origin}/#pricing`,
+    token_endpoint: `${origin}/api/v1/auth/session`,
+    response_types_supported: ["code"],
+    grant_types_supported: ["authorization_code"],
+    code_challenge_methods_supported: ["S256"],
+    token_endpoint_auth_methods_supported: ["none"],
+    scopes_supported: ["statute:read"],
+    authorization_response_iss_parameter_supported: true,
     client_id_metadata_document_supported: true,
   };
 }
