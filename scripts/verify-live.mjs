@@ -94,9 +94,31 @@ const PROBES = [
     name: "mcp_unauth_blocked",
     path: "/mcp",
     method: "POST",
-    headers: JSON_HDR,
-    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "statute_lookup", arguments: {} } }),
+    headers: { ...JSON_HDR, authorization: "Bearer invalid-token-probe" },
+    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "statute_compute_breach_deadlines", arguments: {} } }),
     expect: [401],
+  },
+  {
+    name: "mcp_public_free_tier",
+    path: "/mcp",
+    method: "POST",
+    headers: JSON_HDR,
+    body: JSON.stringify({
+      jsonrpc: "2.0",
+      id: 2,
+      method: "tools/call",
+      params: {
+        name: "statute_compute_breach_deadlines",
+        arguments: {
+          incident_discovered_iso_utc: "2026-12-15T00:00:00Z",
+          involves_personal_data: true,
+          cert_in_reportable_category: true,
+          affected_principals_in_india: true,
+        },
+      },
+    }),
+    expect: [200, 429],
+    checkText: (text, res) => res.status === 429 || text.includes("2026.12.10"),
   },
   {
     name: "faq_live_and_clean",
