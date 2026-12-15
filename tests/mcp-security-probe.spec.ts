@@ -51,6 +51,19 @@ describe("BharatStatute MCP Security & Connected Apps Remediation", () => {
         expect(res.headers.get("www-authenticate")).toContain("/.well-known/oauth-protected-resource");
       }
     }
+
+    for (const method of ["initialize", "ping"]) {
+      const qRes = await worker.fetch(
+        new Request(`${CANONICAL_RESOURCE}?access_token=forged`, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ jsonrpc: "2.0", id: 9, method, params: {} }),
+        }),
+        env,
+      );
+      expect(qRes.status).toBe(401);
+      expect(qRes.headers.get("www-authenticate")).toContain("/.well-known/oauth-protected-resource");
+    }
   });
 
   it("publishes RFC 9728 authorization_servers and RFC 8414 OAuth AS metadata without DCR (AUTH-02/03/05/06)", async () => {

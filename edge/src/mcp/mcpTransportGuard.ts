@@ -8,11 +8,20 @@ export const SUPPORTED_MCP_VERSIONS: ReadonlySet<string> = new Set([
 ]);
 
 const TEXT_ENCODER = new TextEncoder();
+const FORBIDDEN_QUERY_TOKEN_KEYS: ReadonlySet<string> = new Set([
+  "access_token",
+  "token",
+  "api_key",
+  "apikey",
+  "bearer",
+  "jwt",
+  "auth",
+]);
 
-function jsonError(body: unknown, status: number): Response {
+function jsonError(body: unknown, status: number, extraHeaders?: Record<string, string>): Response {
   return new Response(JSON.stringify(body), {
     status,
-    headers: { "content-type": "application/json; charset=utf-8" },
+    headers: { "content-type": "application/json; charset=utf-8", ...(extraHeaders ?? {}) },
   });
 }
 
@@ -37,6 +46,16 @@ function measureJsonDepth(root: unknown, maxDepth: number): number {
 }
 
 export function validateMcpTransportHeaders(request: Request, allowedOrigin: string): Response | null {
+  const reqUrl = new URL(request.url);
+  for (const key of reqUrl.searchParams.keys()) {
+    if (FORBIDDEN_QUERY_TOKEN_KEYS.has(key.toLowerCase())) {
+      return jsonError(
+        { error: "TOKEN_IN_QUERY_FORBIDDEN", detail: "Credentials must be sent in the Authorization header, never in URI query parameters." },
+        401,
+        { "www-authenticate": `Bearer resource_metadata="${allowedOrigin}/.well-known/oauth-protected-resource", error="invalid_request"` },
+      );
+    }
+  }
   const reqOrigin = request.headers.get("origin");
   if (reqOrigin !== null && reqOrigin !== allowedOrigin) {
     return jsonError({ error: "FORBIDDEN_ORIGIN", detail: "Origin header is not on the MCP allow-list." }, 403);

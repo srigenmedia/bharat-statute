@@ -4,7 +4,7 @@
 - **Canonical URL**: `https://statute.srigenmedia.com`
 - **Rulepack Version**: `2026.12.10-dpdp2025-gsr120e-gsr843e-gsr892e-so5458e-fema2026`
 - **Genesis Anchor**: `GENESIS_0000`
-- **Current Branch**: `main` (Worker `af6b8360-cfbe-4f73-858e-75c0c1345652`)
+- **Current Branch**: `main` (Worker `c8948c29-c820-4ccd-a1cd-20ea0c405466`)
 
 ## Milestones
 
@@ -20,9 +20,9 @@
   - Removed tracked backup artifacts `edge/src/worker.ts.bak` and `src/mcp/serverAdapter.ts.bak`.
   - Updated `edge/src/worker.ts` (231 LOC) to emit `Referrer-Policy: strict-origin-when-cross-origin` directly in Worker code and serve RFC 9728 Section 3.1 path-scoped discovery on `/.well-known/oauth-protected-resource/mcp`.
   - Updated `tests/edge-billing-ui.spec.ts` (208 LOC) and extended `scripts/verify-live.mjs` (217 LOC); deployed Worker `91803be4-8e63-4c3c-b940-c48ac32ea125` and passed `verify:live` (`17/17`).
-- [x] **Dec 15 `mcpprobe 0.3.5` Security Hardening**
-  - Fixed `AUTH-04` (pre-discovery Bearer validation on `/mcp`), `AUTH-02/03/05/06` (RFC 9728 `authorization_servers` + RFC 8414 `/.well-known/oauth-authorization-server`), `TRANS-01/02` (`Origin` allow-list `403`, `MCP-Protocol-Version` `400`), and `DOS-01` (64 KiB / depth-16 / `Retry-After` burst limiter) across `worker.ts` (240 LOC), `oauthGuard.ts` (196 LOC), `mcpTransportGuard.ts` (81 LOC), `anonMcpBurst.ts` (52 LOC), `mcp-security-probe.spec.ts` (160 LOC), and `verify-live.mjs` (185 LOC).
-  - Verified `npm run pr-gate` (`tsc` 0, `oxlint` 0 errors, Vitest `15/15` files `58/58` PASS), `npm run gate:prepush` (`zero-sim` 54 files 0), deployed Worker `af6b8360-cfbe-4f73-858e-75c0c1345652`, and passed `npm run verify:live` (`21/21` checks PASS, `ok: true`).
+- [x] **Dec 15 `mcpprobe 0.3.5` Security Hardening (`0a14454` + query-token `AUTH-04`)**
+  - Fixed `AUTH-04` (pre-discovery Bearer validation on `/mcp` + `401 TOKEN_IN_QUERY_FORBIDDEN` for URI query credentials), `AUTH-02/03/05/06` (RFC 9728 `authorization_servers` + RFC 8414 `/.well-known/oauth-authorization-server`), `TRANS-01/02` (`Origin` allow-list `403`, `MCP-Protocol-Version` `400`), and `DOS-01` (64 KiB / depth-16 / `Retry-After` burst limiter) across `worker.ts` (240 LOC), `oauthGuard.ts` (196 LOC), `mcpTransportGuard.ts` (100 LOC), `anonMcpBurst.ts` (52 LOC), `mcp-security-probe.spec.ts` (173 LOC), and `verify-live.mjs` (186 LOC).
+  - Verified `npm run pr-gate` (`tsc` 0, `oxlint` 0 errors, Vitest `15/15` files `58/58` PASS), `npm run gate:prepush` (`zero-sim` 54 files 0), deployed Worker `c8948c29-c820-4ccd-a1cd-20ea0c405466`, and passed `npm run verify:live` (`22/22` checks PASS, `ok: true`).
 
 ## Safety & Release Flags
 
