@@ -30,11 +30,11 @@ describe("BharatStatute Week 2 Edge Billing, OAuth 2.1, 402 & ui:// MCP Apps", (
     const worker = createWorkerHandler({ nowIsoUtc: () => "2026-11-23T05:00:00Z" });
     const env = makeEnv(db);
 
-    for (const path of ["/", "/terms", "/privacy", "/refund", "/contact", "/health", "/.well-known/oauth-protected-resource", "/.well-known/glama.json"]) {
+    for (const path of ["/", "/terms", "/privacy", "/refund", "/contact", "/health", "/.well-known/oauth-protected-resource", "/.well-known/oauth-protected-resource/mcp", "/.well-known/glama.json"]) {
       const res = await worker.fetch(new Request(`https://statute.srigenmedia.com${path}`), env);
       expect(res.status).toBe(200);
       expect(res.headers.get("x-content-type-options")).toBe("nosniff");
-      expect(res.headers.get("referrer-policy")).toBe("no-referrer");
+      expect(res.headers.get("referrer-policy")).toBe("strict-origin-when-cross-origin");
       expect(res.headers.get("x-frame-options")).toBe("DENY");
     }
 

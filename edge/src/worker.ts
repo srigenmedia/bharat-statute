@@ -73,7 +73,7 @@ function withSecurityHeaders(response: Response): Response {
   headers.set("content-security-policy", csp);
   headers.set("x-content-type-options", "nosniff");
   headers.set("strict-transport-security", "max-age=63072000; includeSubDomains; preload");
-  headers.set("referrer-policy", "no-referrer");
+  headers.set("referrer-policy", "strict-origin-when-cross-origin");
   headers.set("x-frame-options", "DENY");
   headers.set("permissions-policy", STATUTE_PERMISSIONS_POLICY);
   return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
@@ -122,7 +122,7 @@ async function routeRequest(request: Request, env: WorkerEnv, deps: WorkerDeps, 
   }
   const statuteRestRes = await handleStatuteRestRoute(request, env, nowIso, verifier);
   if (statuteRestRes) return statuteRestRes;
-  if (method === "GET" && path === "/.well-known/oauth-protected-resource") {
+  if (method === "GET" && (path === "/.well-known/oauth-protected-resource" || path === "/.well-known/oauth-protected-resource/mcp")) {
     return jsonResponse(buildProtectedResourceMetadata(canonicalResourceUri));
   }
   if (method === "GET" && path === "/.well-known/glama.json") {

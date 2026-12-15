@@ -4,24 +4,27 @@
 - **Canonical URL**: `https://statute.srigenmedia.com`
 - **Rulepack Version**: `2026.12.10-dpdp2025-gsr120e-gsr843e-gsr892e-so5458e-fema2026`
 - **Genesis Anchor**: `GENESIS_0000`
-- **Current Branch**: `main`
+- **Current Branch**: `main` (Worker `91803be4-8e63-4c3c-b940-c48ac32ea125`)
 
 ## Milestones
 
-- [x] **Week 1–3, Google OIDC Lock & Distribution**
-  - Hexagonal domain modules (`dpdpObligations`, `breachDeadlines`, `consentNotice`, `exportEdfGst`), strict read-only MCP (`Zero-PII`), dual-rail Razorpay/PayPal billing, OAuth 2.1, `ui://` MCP Apps, `/diagnostic`, positional D1 `?1` bindings, npm + Official Registry + Glama published.
-- [x] **Dec 10 Release (`2026.12.10` Rulepack + BFSI Institutional Landing + Owner Copilot Bridge)**
-  - Merged `feat/owner-copilot-dec15` (`e5dd5dc` Owner Copilot SSR bridge, `3/3` tests passing) into `main`.
-  - Bumped `RULEPACK_VERSION` to `2026.12.10-dpdp2025-gsr120e-gsr843e-gsr892e-so5458e-fema2026` anchored at `GENESIS_0000`; exposed provenance SHA-256 and `6` tools on `GET /api/v1/rulepack`.
-  - Added `src/domain/aiLifecycleCatalog.ts` + `aiLifecycleRules.ts` (`statute_evaluate_ai_lifecycle` / `POST /api/v1/statute/ai-lifecycle`: `G.S.R. 120(E)` SGI AI rules `AI-05`, `G.S.R. 843(E)`, `G.S.R. 892(E)` `11 Dec 2025`, `S.O. 5458(E)` `0` SDF/`0` Sec 16, Jan Vishwas Sec `70B(7)` `INR 1 Cr`, EU AI Act `Reg. (EU) 2026/1744` Digital Omnibus crosswalk, compliant-entity `0` exposure, Rule 10/11 guardian split).
-  - Added `src/domain/dpdpPrelaunchCatalog.ts` + `dpdpPrelaunchRules.ts` (`statute_dpdp_prelaunch_check` / `POST /api/v1/statute/prelaunch`: stack-aware RLS/BOLA, `Rule 6(1)(a)-(g)` backups & processor clauses, `Rule 8` + Third Schedule `48h` notice gating, `Sec 8(7)` processor cascade, `Sec 5/Rule 3` Notice JSON scaffold, `Rule 7(1)` user breach template, Schedule-head deduplicated penalty math).
-  - Applied primary-Gazette citation fixes in `breachDeadlines.ts` (`Rule 7(2)(a)` DPBI vs `Rule 7(1)(a)-(e)` principals) and `consentNotice.ts` (`Rule 11` disability guardian consent).
-  - Redesigned `edge/src/pages/landingPage.ts` + `landingStylesAndData.ts` for all **8 applicable domains** (RBI Banks/NBFCs, SEBI/IRDAI Intermediaries, Legal/CA/CS/vDPO Desks, Regulated GCCs & Export Treasury, AI-Native SaaS & SGI `G.S.R. 120(E)`, EdTech/HealthTech Minors & PwD, E-Commerce/Gaming/Social Third Schedule, and VC Funds & Pre-IPO Diligence) with Sovereign Navy masthead, Active Gazette Register, 4 assurance pillars, and strict CSP/Google OIDC/checkout preserved (`174` LOC & `246` LOC).
-  - Verified `tsc --noEmit` (`0` errors), `check-zero-sim` (`51` files `0` violations), `vitest run` (`14/14` files, `53/53` tests PASS), `oxlint` (`71` files `0` errors), all touched/created files `<= 246 LOC`.
+- [x] **Dec 15 Post-Freeze Compliance, SEO/Sitemap & 7-Worker HMAC Cutover (`c3df3a4` -> `50743c0`)**
+  - Restored dirty `eval-report.json`; 3-way merged staged compliance/SEO/MCP bundle preserving `allowAnonymousMcpBurst` & `PUBLIC_MCP_FREE_TIER = "true"` (`edge/src/worker.ts` 246 LOC, `edge/src/seoRoutes.ts` 52 LOC, `edge/src/pages/policyPages.ts` 109 LOC, `src/mcp/serverAdapter.ts` 219 LOC).
+  - Enforced 6 OWASP headers (incl. HSTS & `Permissions-Policy`), RFC 9116 `/.well-known/security.txt`, `/sitemap.xml` (`application/xml`), `/robots.txt` (`text/plain`), DPDP 22-lang notice parity, CERT-In 6h / DPBI 72h / 180d logs / NIC-NPL NTP / MeitY `G.S.R. 120(E)` SGI clauses, and MCP `notifications/*` `202` + `protocolVersion` negotiation.
+  - Updated `scripts/verify-live.mjs` (`50743c0`) to test BOTH invalid-Bearer `401` (`mcp_unauth_blocked`) and public free-tier `200`/`429` (`mcp_public_free_tier`), preserving commit `3320420`.
+  - Pushed `origin/main` (`https://github.com/srigenmedia/bharat-statute.git`), deployed `bharat-statute-edge` (`ae0b6957-2dee-47e0-8507-60c7e82b7b71`), and rotated `COPILOT_BRIDGE_HMAC_SECRET`.
+- [x] **Verified Live**
+  - `npm run gate:prepush`: `tsc` `0`, zero-sim `53` files `0`, Vitest `14/14` files (`53/53` PASS).
+  - `npm run verify:live`: `11/11` checks PASS (`ok: true`); `audit_all_apps_compliance.py` PASS; `verify-copilot-rollout.mjs` `404` PASS; `scan_domain_pqc` `hybrid_pqc=True`.
+- [x] **Dec 15 MCP / Connected Apps Directory Listing Readiness**
+  - Removed tracked backup artifacts `edge/src/worker.ts.bak` and `src/mcp/serverAdapter.ts.bak`.
+  - Updated `edge/src/worker.ts` (231 LOC) to emit `Referrer-Policy: strict-origin-when-cross-origin` directly in Worker code and serve RFC 9728 Section 3.1 path-scoped discovery on `/.well-known/oauth-protected-resource/mcp`.
+  - Updated `tests/edge-billing-ui.spec.ts` (208 LOC) and extended `scripts/verify-live.mjs` (217 LOC) with `landing_referrer_policy`, `oauth_prm_root`, `oauth_prm_scoped`, `mcp_initialize`, `mcp_notification_202`, and `mcp_tools_list`.
+  - Verified `npm run pr-gate` (`tsc` 0, `oxlint` 0 errors, Vitest `14/14` files `53/53` PASS), `npm run gate:prepush` (`zero-sim` 0 violations), deployed Worker `91803be4-8e63-4c3c-b940-c48ac32ea125`, and passed `npm run verify:live` (`17/17` checks PASS, `ok: true`).
 
 ## Safety & Release Flags
 
 - `X402_CRYPTO_ENABLED = "false"`
+- `PUBLIC_MCP_FREE_TIER = "true"`
 - `deploy_executed: true`
 - `pushed_to_origin: true`
-- `sibling_frozen_repos_dirty: 0` (`KavachKYA`, `KavachPQC`, `CraftCI`, `SovereignRoute`)

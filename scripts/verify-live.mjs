@@ -148,6 +148,53 @@ const PROBES = [
     expect: [200],
     checkText: (text) => !text.toLowerCase().includes("vashishta") && text.includes("statute.srigenmedia.com/#pricing"),
   },
+  {
+    name: "landing_referrer_policy",
+    path: "/",
+    method: "GET",
+    expect: [200],
+    checkText: (_t, res) => res.headers.get("referrer-policy") === "strict-origin-when-cross-origin",
+  },
+  {
+    name: "oauth_prm_root",
+    path: "/.well-known/oauth-protected-resource",
+    method: "GET",
+    expect: [200],
+    check: (d) => d?.resource === "https://statute.srigenmedia.com/mcp",
+  },
+  {
+    name: "oauth_prm_scoped",
+    path: "/.well-known/oauth-protected-resource/mcp",
+    method: "GET",
+    expect: [200],
+    check: (d) => d?.resource === "https://statute.srigenmedia.com/mcp",
+  },
+  {
+    name: "mcp_initialize",
+    path: "/mcp",
+    method: "POST",
+    headers: JSON_HDR,
+    body: JSON.stringify({ jsonrpc: "2.0", id: 10, method: "initialize", params: { protocolVersion: "2026-07-28" } }),
+    expect: [200],
+    check: (d) => d?.result?.protocolVersion === "2026-07-28" && d?.result?.serverInfo?.name === "bharat-statute",
+  },
+  {
+    name: "mcp_notification_202",
+    path: "/mcp",
+    method: "POST",
+    headers: JSON_HDR,
+    body: JSON.stringify({ jsonrpc: "2.0", id: 11, method: "notifications/initialized", params: {} }),
+    expect: [202],
+  },
+  {
+    name: "mcp_tools_list",
+    path: "/mcp",
+    method: "POST",
+    headers: JSON_HDR,
+    body: JSON.stringify({ jsonrpc: "2.0", id: 12, method: "tools/list", params: {} }),
+    expect: [200],
+    check: (d) => Array.isArray(d?.result?.tools) && d.result.tools.length === 6,
+  },
 ];
 
 const results = [];
