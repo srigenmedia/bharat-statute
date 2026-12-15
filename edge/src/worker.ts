@@ -28,6 +28,7 @@ import { renderLandingPageHtml } from "./pages/landingPage.js";
 import { renderPolicyPage } from "./pages/policyPages.js";
 import { renderPqcPageHtml } from "./pages/pqcPage.js";
 import { handleStatuteRestRoute } from "./statuteRestRoutes.js";
+import { handleStatuteSeoRoute, STATUTE_PERMISSIONS_POLICY } from "./seoRoutes.js";
 import { type CopilotHubBinding, extractVerifiedOwner, handleOwnerCopilotRoute } from "./ownerCopilot.js";
 import { handleOwnerCopilotScript, injectOwnerCopilotTag } from "./ownerCopilotAssets.js";
 
@@ -71,8 +72,10 @@ function withSecurityHeaders(response: Response): Response {
     : "default-src 'none'; frame-ancestors 'none'";
   headers.set("content-security-policy", csp);
   headers.set("x-content-type-options", "nosniff");
+  headers.set("strict-transport-security", "max-age=63072000; includeSubDomains; preload");
   headers.set("referrer-policy", "no-referrer");
   headers.set("x-frame-options", "DENY");
+  headers.set("permissions-policy", STATUTE_PERMISSIONS_POLICY);
   return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
 }
 
@@ -103,6 +106,8 @@ async function routeRequest(request: Request, env: WorkerEnv, deps: WorkerDeps, 
   const ledgerStore = createLedgerStore(env.STATUTE_DB);
 
   if (method === "GET" && path === "/health") return jsonResponse({ ok: true, service: "bharat-statute-edge", rulepack_version: RULEPACK_VERSION, x402_crypto_enabled: env.X402_CRYPTO_ENABLED === "true" });
+  const seoRes = method === "GET" ? handleStatuteSeoRoute(path, url.origin) : null;
+  if (seoRes) return seoRes;
   if (method === "GET" && path === "/assets/owner-copilot.js") return handleOwnerCopilotScript(request, env, nowEpochSec, deps.fetchFn);
   const ownerCopilotRes = await handleOwnerCopilotRoute(request, env, nowEpochSec, deps.fetchFn);
   if (ownerCopilotRes) return ownerCopilotRes;
@@ -211,6 +216,7 @@ async function routeRequest(request: Request, env: WorkerEnv, deps: WorkerDeps, 
       clock: { nowIsoUtc: () => nowIso },
     };
 
+    if (rpcReq.method.startsWith("notifications/")) return new Response(null, { status: 202 });
     if (DISCOVERY_METHODS.has(rpcReq.method)) {
       return jsonResponse(handleJsonRpcRequest(rpcReq, PUBLIC_AUTH_CONTEXT, ports));
     }
@@ -234,16 +240,7 @@ async function routeRequest(request: Request, env: WorkerEnv, deps: WorkerDeps, 
     return jsonResponse(handleJsonRpcRequest(rpcReq, authRes.auth, ports));
   }
 
-  return buildProblemResponse({
-    status: 404,
-    error: "NOT_FOUND",
-    title: "Not Found",
-    detail: `Route ${method} ${path} was not found.`,
-    instance: path,
-    requestId,
-    origin,
-    typeSlug: "not-found",
-  });
+  return buildProblemResponse({ status: 404, error: "NOT_FOUND", title: "Not Found", detail: `Route ${method} ${path} was not found.`, instance: path, requestId, origin, typeSlug: "not-found" });
 }
 
 export default createWorkerHandler();

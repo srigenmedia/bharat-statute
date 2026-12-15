@@ -66,6 +66,7 @@ export type JsonRpcRequest = {
   readonly id: JsonRpcId;
   readonly method: string;
   readonly params?: {
+    readonly protocolVersion?: CanonicalValue;
     readonly name?: string;
     readonly uri?: string;
     readonly arguments?: CanonicalValue;
@@ -126,11 +127,14 @@ export function handleJsonRpcRequest(
   };
 
   if (req.method === "initialize") {
+    const supported = ["2026-07-28", "2025-11-25", "2025-06-18", "2025-03-26"];
+    const reqVer = typeof req.params?.protocolVersion === "string" ? req.params.protocolVersion : "";
+    const protocolVersion = supported.includes(reqVer) ? reqVer : "2025-06-18";
     return {
       jsonrpc: "2.0",
       id: req.id,
       result: {
-        protocolVersion: "2025-03-26",
+        protocolVersion,
         capabilities: { tools: {}, resources: {}, prompts: {} },
         serverInfo: { name: "bharat-statute", version: "0.1.0" },
         instructions: "Deterministic Indian statutory compliance tools for DPDP Act 2023 & Rules 2025, CERT-In 6-hour vs DPDP 72-hour breach deadlines, and GST LUT / FEMA export rules. All tools are stateless, read-only, and zero-PII.",
